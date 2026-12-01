@@ -42,8 +42,16 @@
 
   document.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => start(b.dataset.start)));
   back.addEventListener('click', () => {
-    if (currentKind && !confirm('Leave this game? Progress will be lost.')) return;
-    goMenu();
+    if (!currentKind) return goMenu();
+    if (document.querySelector('.overlay')) return;
+    UI.overlay(document.getElementById(currentKind), {
+      title: 'Leave this game?',
+      text: 'Your progress in this game will be lost.',
+      buttons: [
+        { label: 'Leave', primary: true, onClick: goMenu },
+        { label: 'Keep playing', onClick: () => {} },
+      ],
+    });
   });
   show('menu');
 })();
