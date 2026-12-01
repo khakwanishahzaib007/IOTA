@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bluff & Poker</title>
+  <meta name="theme-color" content="#0f3d2e">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="backBtn" class="ghost" hidden>← Menu</button>
+    <h1>♠ Bluff &amp; Poker ♥</h1>
+    <span class="spacer"></span>
+  </header>
+
+  <main>
+    <section id="menu" class="screen">
+      <p class="tagline">Two classic card games. You against the bots.</p>
+      <div class="tiles">
+        <article class="tile">
+          <div class="tile-art">🃏</div>
+          <h2>Bluff</h2>
+          <p>Play cards face down and claim a rank. Lie if you must — but get caught and you take the whole pile.</p>
+          <label>Opponents
+            <select id="bluffOpp">
+              <option value="2">2</option><option value="3" selected>3</option>
+              <option value="4">4</option><option value="5">5</option>
+            </select>
+          </label>
+          <button class="primary big" data-start="bluff">Play Bluff</button>
+          <details>
+            <summary>How to play</summary>
+            <ul>
+              <li>All 52 cards are dealt out. Empty your hand to win.</li>
+              <li>The round leader plays 1–4 cards face down and claims a rank (e.g. “3 × Kings”).</li>
+              <li>Everyone after must claim that same rank, or pass.</li>
+              <li>After any play, anyone can call <b>Bluff!</b> If it was a lie, the player takes the pile. If it was true, the caller takes it. The winner of the challenge leads next.</li>
+              <li>If everyone passes, the pile is discarded and the last player to play leads.</li>
+            </ul>
+          </details>
+        </article>
+
+        <article class="tile">
+          <div class="tile-art">♦️</div>
+          <h2>Texas Hold'em Poker</h2>
+          <p>No-limit Hold'em with blinds, all-ins and side pots. Blinds double every 10 hands. Last player with chips wins.</p>
+          <div class="row">
+            <label>Opponents
+              <select id="pokerOpp">
+                <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option>
+                <option value="4">4</option><option value="5">5</option>
+              </select>
+            </label>
+            <label>Chips
+              <select id="pokerChips">
+                <option value="500">500</option><option value="1000" selected>1000</option><option value="2000">2000</option>
+              </select>
+            </label>
+          </div>
+          <button class="primary big" data-start="poker">Play Poker</button>
+          <details>
+            <summary>Hand rankings</summary>
+            <ol class="rankings">
+              <li>Royal Flush</li><li>Straight Flush</li><li>Four of a Kind</li><li>Full House</li><li>Flush</li>
+              <li>Straight</li><li>Three of a Kind</li><li>Two Pair</li><li>One Pair</li><li>High Card</li>
+            </ol>
+          </details>
+        </article>
+      </div>
+    </section>
+    <section id="bluff" class="screen" hidden></section>
+    <section id="poker" class="screen" hidden></section>
+  </main>
+
+  <script src="js/cards.js"></script>
+  <script src="js/poker-eval.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/bluff.js"></script>
+  <script src="js/poker.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
