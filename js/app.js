@@ -1,6 +1,6 @@
 /* Menu + navigation between games. */
 (function () {
-  const screens = ['menu', 'bluff', 'poker'];
+  const screens = ['menu', 'bluff', 'poker', 'online'];
   const back = document.getElementById('backBtn');
   let current = null;
   let currentKind = null;
@@ -14,15 +14,17 @@
   function stop() {
     if (current) current.destroy();
     current = null;
-    for (const s of ['bluff', 'poker']) document.getElementById(s).innerHTML = '';
+    for (const s of ['bluff', 'poker', 'online']) document.getElementById(s).innerHTML = '';
   }
 
-  function start(kind) {
+  function start(kind, opts = {}) {
     stop();
     currentKind = kind;
     const root = document.getElementById(kind);
     const onExit = (what) => (what === 'again' ? start(kind) : goMenu());
-    if (kind === 'bluff') {
+    if (kind === 'online') {
+      current = new OnlineClient(root, { code: opts.code, onExit: () => goMenu() });
+    } else if (kind === 'bluff') {
       current = new BluffGame(root, { opponents: +document.getElementById('bluffOpp').value, onExit });
     } else {
       current = new PokerGame(root, {
@@ -36,6 +38,7 @@
 
   function goMenu() {
     stop();
+    try { if (location.search) history.replaceState(null, '', location.pathname); } catch { /* sandboxed */ }
     currentKind = null;
     show('menu');
   }
@@ -43,6 +46,7 @@
   document.querySelectorAll('[data-start]').forEach((b) => b.addEventListener('click', () => start(b.dataset.start)));
   back.addEventListener('click', () => {
     if (!currentKind) return goMenu();
+    if (currentKind === 'online') return goMenu(); // seat is kept; the invite link rejoins
     if (document.querySelector('.overlay')) return;
     UI.overlay(document.getElementById(currentKind), {
       title: 'Leave this game?',
@@ -53,5 +57,7 @@
       ],
     });
   });
-  show('menu');
+  const room = new URLSearchParams(location.search).get('room');
+  if (room) start('online', { code: room });
+  else show('menu');
 })();

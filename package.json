@@ -2,10 +2,14 @@
   "name": "bluff-and-poker",
   "version": "1.0.0",
   "private": true,
-  "description": "Bluff and Texas Hold'em Poker card games in the browser",
+  "description": "Bluff and Texas Hold'em Poker card games in the browser, solo or online with friends",
   "scripts": {
+    "build": "node scripts/build.mjs",
     "start": "npx --yes http-server -c-1 -p 8080 .",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
   },
   "license": "MIT"
 }

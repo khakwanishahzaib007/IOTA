@@ -16,7 +16,15 @@
 
   <main>
     <section id="menu" class="screen">
-      <p class="tagline">Two classic card games. You against the bots.</p>
+      <p class="tagline">Two classic card games. Play with friends online, or practise against bots.</p>
+      <article class="tile tile-online">
+        <div class="tile-art">🌐</div>
+        <div class="tile-body">
+          <h2>Play with friends online</h2>
+          <p>Make a room, send the link, and play Bluff or Hold'em together. 2 to 6 players, each on their own phone or computer.</p>
+        </div>
+        <button class="primary big" data-start="online">Play online</button>
+      </article>
       <div class="tiles">
         <article class="tile">
           <div class="tile-art">🃏</div>
@@ -71,6 +79,7 @@
     </section>
     <section id="bluff" class="screen" hidden></section>
     <section id="poker" class="screen" hidden></section>
+    <section id="online" class="screen" hidden></section>
   </main>
 
   <script src="js/cards.js"></script>
@@ -78,6 +87,7 @@
   <script src="js/ui.js"></script>
   <script src="js/bluff.js"></script>
   <script src="js/poker.js"></script>
+  <script src="js/online.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
