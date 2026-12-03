@@ -1,15 +1,15 @@
-#include <windows.h>   
-#include <iostream>    
-#include <iomanip>     
-#include <fstream>     
-#include <string>      
-#include <cstdlib>     
-#include <ctime>       
+#include <windows.h>
+#include <iostream>
+#include <iomanip>
+#include <fstream>
+#include <string>
+#include <cstdlib>
+#include <ctime>
 using namespace std;
 
-const int Players =2;
-const int MAX =10;
-const int Suits =4;
+const int Players = 2;
+const int max_scores = 10;
+const int Suits = 4;
 const int Cardsper_row = 10;
 const int Longest_name = 12;
 const char Score_file[] = "highscores.txt";
@@ -18,7 +18,7 @@ const int Two = 1;
 const int Ace_of_spades = 0, seven_of_hearts = 19;
 const int No_Demand = -1;
 const int Black = 0, White = 7, grey = 8, Light_Green = 10, Light_red = 12;
-const int Blue=9,Cyan=11,Magenta=13,yellow =14, Bright_white = 15;
+const int Blue = 9, Cyan = 11, Magenta = 13, yellow = 14, Bright_white = 15;
 
 string readLine();
 void waitForEnter();
@@ -29,7 +29,6 @@ void printCardName(int card, int textColor);
 void printSuitName(int suit, int textColor);
 int insertScore(string names[], int scores[], int &count, string name, int score);
 void loadScores(string names[], int scores[], int &count);
-
 
 void setColor(int textColor, int bgColor) {
     HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -99,6 +98,7 @@ int readChoice(int low, int high) {
         setColor(White, Black);
     }
 }
+
 void showInstructions() {
     cout << "------------------------------------------------------------\n";
     cout << "                        INSTRUCTIONS\n";
@@ -134,8 +134,8 @@ void showInstructions() {
 }
 
 void setupPlayers(string names[], int colors[], bool isComputer[], bool vsComputer) {
-    const string COLOR_NAMES[4] = {"Blue", "Cyan", "Magenta", "Yellow"};
-    const int COLOR_CODES[4] = {Blue, Cyan, Magenta, yellow};
+    const string color_names[4] = {"Blue", "Cyan", "Magenta", "Yellow"};
+    const int color_codes[4] = {Blue, Cyan, Magenta, yellow};
 
     for (int p = 0; p < Players; p++) {
         names[p] = "";
@@ -160,23 +160,23 @@ void setupPlayers(string names[], int colors[], bool isComputer[], bool vsComput
 
         cout << "Choose a colour for " << name << ":\n";
         for (int c = 0; c < 4; c++) {
-            if (COLOR_CODES[c] == colors[0])
+            if (color_codes[c] == colors[0])
                 setColor(grey, Black);
             else
-                setColor(COLOR_CODES[c], Black);
-            cout << c + 1 << ". " << COLOR_NAMES[c] << "   ";
+                setColor(color_codes[c], Black);
+            cout << c + 1 << ". " << color_names[c] << "   ";
         }
         setColor(White, Black);
         cout << "\nEnter your choice (1-4): ";
 
         int choice = readChoice(1, 4);
-        while (COLOR_CODES[choice - 1] == colors[0]) {
+        while (color_codes[choice - 1] == colors[0]) {
             setColor(Light_red, Black);
             cout << "That colour is already taken. Choose another (1-4): ";
             setColor(White, Black);
             choice = readChoice(1, 4);
         }
-        colors[p] = COLOR_CODES[choice - 1];
+        colors[p] = color_codes[choice - 1];
     }
 
     if (vsComputer) {
@@ -277,8 +277,8 @@ void printHand(int hand[], int handSize, bool legal[]) {
 }
 
 void showLeaderboard() {
-    string names[MAX];
-    int scores[MAX];
+    string names[max_scores];
+    int scores[max_scores];
     int count = 0;
     loadScores(names, scores, count);
 
@@ -297,14 +297,14 @@ void showLeaderboard() {
 }
 
 void saveWinner(string winnerName, int winnerScore) {
-    string names[MAX];
-    int scores[MAX];
+    string names[max_scores];
+    int scores[max_scores];
     int count = 0;
     loadScores(names, scores, count);
 
     int position = insertScore(names, scores, count, winnerName, winnerScore);
     if (position == -1) {
-        cout << winnerName << "'s score is not in the top " << MAX << ".\n";
+        cout << winnerName << "'s score is not in the top " << max_scores << ".\n";
         return;
     }
 
@@ -375,8 +375,8 @@ void printCardName(int card, int textColor) {
 }
 
 void printSuitName(int suit, int textColor) {
-    const string SUIT_NAMES[4] = {"SPADES ", "HEARTS ", "DIAMONDS ", "CLUBS "};
-    cout << SUIT_NAMES[suit];
+    const string suit_names[4] = {"SPADES ", "HEARTS ", "DIAMONDS ", "CLUBS "};
+    cout << suit_names[suit];
     if (suit == Hearts || suit == Diamound)
         setColor(Light_red, Black);
     printSuit(suit * 13);
@@ -405,10 +405,10 @@ int insertScore(string names[], int scores[], int &count, string name, int score
     int position = 0;
     while (position < count && scores[position] <= score)
         position++;
-    if (position >= MAX)
+    if (position >= max_scores)
         return -1;
 
-    if (count < MAX)
+    if (count < max_scores)
         count++;
     for (int i = count - 1; i > position; i--) {
         names[i] = names[i - 1];
@@ -428,7 +428,3 @@ void loadScores(string names[], int scores[], int &count) {
         insertScore(names, scores, count, name, score);
     file.close();
 }
-
-
-
-
