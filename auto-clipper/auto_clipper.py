@@ -103,6 +103,22 @@ def probe(video: Path) -> dict:
 # 1. Transcription
 # --------------------------------------------------------------------------- #
 
+def load_audio_16k(video: Path):
+    """Decode audio with ffmpeg to 16 kHz mono float32 (what Whisper expects).
+
+    Doing this ourselves avoids faster-whisper's PyAV decoder, which breaks
+    whenever pip installs a mismatched PyAV version.
+    """
+    import numpy as np
+    cmd = ["ffmpeg", "-v", "error", "-i", str(video), "-vn", "-ac", "1",
+           "-ar", "16000", "-f", "s16le", "-"]
+    try:
+        raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    except subprocess.CalledProcessError as e:
+        die(f"Could not decode the audio: {e.stderr.decode(errors='replace')[-500:]}")
+    return np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+
+
 def transcribe(video: Path, cache: Path, model_size: str, language: str | None,
                use_gpu: bool, duration: float) -> list[dict]:
     if cache.exists():
@@ -125,7 +141,7 @@ def transcribe(video: Path, cache: Path, model_size: str, language: str | None,
                 "on first run) and the --model name.")
         die(f"Could not load Whisper model '{model_size}': {e}\n  {hint}")
     seg_iter, info = model.transcribe(
-        str(video), word_timestamps=True, vad_filter=True, language=language,
+        load_audio_16k(video), word_timestamps=True, vad_filter=True, language=language,
     )
 
     segments: list[dict] = []
