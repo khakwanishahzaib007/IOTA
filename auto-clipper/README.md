@@ -40,6 +40,7 @@ The clips are saved in a new folder next to the video, for example `podcast_clip
 | Shorter or longer clips | `--min 15 --max 35` |
 | Boost certain topics | `--keywords money,business,gym` |
 | Two people side by side (don't crop anyone out) | `--layout blur` |
+| Streamer with a facecam (facecam on top, gameplay below) | `--layout split` (adjust the facecam box with `--cam x,y,w,h`, fractions of the frame) |
 | Speaker is on the left or right of the frame | `--crop-x 0.3` (0 = left edge, 1 = right edge) |
 | Better transcription (slower) | `--model medium` |
 | Non-English video | `--language es` (or let it auto-detect) |

@@ -507,7 +507,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     return header + "\n".join(events) + "\n"
 
 
-def video_filter(info: dict, layout: str, crop_x: float, ass_name: str) -> str:
+def video_filter(info: dict, layout: str, crop_x: float, ass_name: str,
+                 cam=(0.017, 0.43, 0.183, 0.23)) -> str:
     w, h = info["width"], info["height"]
     if layout == "crop":
         cw = min(w, int(h * 9 / 16)) // 2 * 2
@@ -515,6 +516,20 @@ def video_filter(info: dict, layout: str, crop_x: float, ass_name: str) -> str:
         x = int((w - cw) * crop_x)
         y = (h - ch) // 2
         base = f"[0:v]crop={cw}:{ch}:{x}:{y},scale={OUT_W}:{OUT_H},setsar=1[v0]"
+    elif layout == "split":  # streamer style: facecam on top, gameplay below
+        fx, fy, fw, fh = cam
+        cx, cy = int(w * fx) // 2 * 2, int(h * fy) // 2 * 2
+        cw, ch = int(w * fw) // 2 * 2, int(h * fh) // 2 * 2
+        top_h = int(OUT_H * 0.38) // 2 * 2
+        bot_h = OUT_H - top_h
+        gw = min(w, int(h * OUT_W / bot_h)) // 2 * 2
+        gx = int((w - gw) * crop_x)
+        base = (f"[0:v]split=2[a][b];"
+                f"[a]crop={cw}:{ch}:{cx}:{cy},"
+                f"scale={OUT_W}:{top_h}:force_original_aspect_ratio=increase,"
+                f"crop={OUT_W}:{top_h}[top];"
+                f"[b]crop={gw}:{h}:{gx}:0,scale={OUT_W}:{bot_h}[bot];"
+                f"[top][bot]vstack,setsar=1[v0]")
     else:  # blur: full frame centered over a blurred, zoomed copy
         base = (f"[0:v]split=2[a][b];"
                 f"[a]scale={OUT_W}:{OUT_H}:force_original_aspect_ratio=increase,"
@@ -531,7 +546,7 @@ def render_clip(video: Path, info: dict, clip: Clip, idx: int, outdir: Path, arg
     out_name = f"{stem}.mp4"
     cmd = ["ffmpeg", "-y", "-v", "error", "-stats",
            "-ss", f"{clip.start:.3f}", "-i", str(video.resolve()), "-t", f"{clip.duration:.3f}",
-           "-filter_complex", video_filter(info, args.layout, args.crop_x, ass_name),
+           "-filter_complex", video_filter(info, args.layout, args.crop_x, ass_name, args.cam),
            "-map", "[v]"]
     if info["has_audio"]:
         cmd += ["-map", "0:a:0", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
@@ -576,8 +591,13 @@ def parse_args(argv=None):
     g.add_argument("--gpu", action="store_true", help="Use an NVIDIA GPU (needs CUDA 12 + cuDNN)")
 
     g = p.add_argument_group("Look")
-    g.add_argument("--layout", choices=["crop", "blur"], default="crop",
-                   help="crop = fill screen (best for one speaker); blur = whole frame over blurred background (two people side by side)")
+    g.add_argument("--layout", choices=["crop", "blur", "split"], default="crop",
+                   help="crop = fill screen (one speaker); blur = whole frame over blurred background (two people); "
+                        "split = facecam on top + gameplay below (streamers)")
+    g.add_argument("--cam", type=lambda v: tuple(float(x) for x in v.split(",")),
+                   default=(0.017, 0.43, 0.183, 0.23),
+                   help="Facecam box for --layout split as x,y,width,height fractions of the frame "
+                        "(0.017,0.43,0.183,0.23 = bottom-left webcam)")
     g.add_argument("--crop-x", type=float, default=0.5,
                    help="Horizontal crop position 0.0 (left) .. 1.0 (right), for --layout crop")
     g.add_argument("--font", default="Arial Black", help="Caption font (must be installed)")
