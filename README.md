@@ -117,6 +117,7 @@ src/fx.js           flames, embers, smoke layer, extinguisher spray
 src/world.js        3D construction of the building, doors, signage
 src/agents.js       route finding + colleagues (NPCs), walk and sit animation
 src/models.js       loads the 3D people, motion clips and furniture
+src/asset-map.js    optional: serve the asset files from another URL (e.g. a CDN)
 src/player.js       first-person movement and collisions
 src/equipment.js    extinguisher types and fire-class ratings
 src/scoring.js      scoring rubric and report data

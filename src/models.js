@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+import ASSET_MAP from './asset-map.js';
 
 const BASE = new URL('../assets/', import.meta.url).href;
 
@@ -27,7 +28,7 @@ export async function loadModels(onProgress) {
   for (const id of [...PEOPLE.f, ...PEOPLE.m, PEOPLE.security, PEOPLE.warden]) jobs.push(['people/' + id + '.glb', (g) => (Models.people[id] = prepPerson(g.scene))]);
   for (const s of 'fm') for (const c of CLIPS) jobs.push([`motions/${s}-${c}.glb`, (g) => { const clip = g.animations[0]; if (clip) { clip.name = c; Models.clips[s][c] = clip; } }]);
   let done = 0;
-  await Promise.all(jobs.map(([p, use]) => loader.loadAsync(BASE + p)
+  await Promise.all(jobs.map(([p, use]) => loader.loadAsync(ASSET_MAP[p] || BASE + p)
     .then((g) => use(g))
     .catch((e) => { Models.failed.push(p); console.warn('Model failed to load:', p, e?.message || e); })
     .finally(() => onProgress?.(++done / jobs.length))));
