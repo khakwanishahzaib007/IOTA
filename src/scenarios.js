@@ -15,10 +15,10 @@ export const SCENARIOS = [
     fire: { growth: 0.035, spread: 0.03, smoke: 0.08 },
     correct: ['water', 'foam', 'powder'], timeLimit: 300,
     npcs: [
-      { name: 'Ayesha Malik', role: 'Accounts', x: 7, y: 18, face: N },
-      { name: 'Daniel Okoro', role: 'Sales', x: 19, y: 22, face: S },
-      { name: 'Sara Khan', role: 'HR', x: 11, y: 24, face: E },
-      { name: 'Imran Shah', role: 'Design', x: 15, y: 7, face: E },
+      { name: 'Ayesha Malik', role: 'Accounts', x: 7, y: 18, face: N, sex: 'f', pose: 'desk' },
+      { name: 'Daniel Okoro', role: 'Sales', x: 19, y: 22, face: S, sex: 'm', pose: 'desk' },
+      { name: 'Sara Khan', role: 'HR', x: 11, y: 24, face: E, sex: 'f' },
+      { name: 'Imran Shah', role: 'Design', x: 15, y: 7, face: E, sex: 'm', pose: 'desk' },
     ],
   },
   {
@@ -32,10 +32,10 @@ export const SCENARIOS = [
     fire: { growth: 0.04, spread: 0.02, smoke: 0.3 },
     correct: ['co2', 'powder'], timeLimit: 300,
     npcs: [
-      { name: 'Bilal Ahmed', role: 'IT support', x: 27, y: 9, face: N },
-      { name: 'Grace Liu', role: 'Projects', x: 15, y: 5, face: S },
-      { name: 'Omar Farooq', role: 'Projects', x: 20, y: 9, face: N },
-      { name: 'Nadia Hussain', role: 'Manager', x: 9, y: 8, face: Wd },
+      { name: 'Bilal Ahmed', role: 'IT support', x: 27, y: 9, face: N, sex: 'm' },
+      { name: 'Grace Liu', role: 'Projects', x: 15, y: 5, face: S, sex: 'f', pose: 'desk' },
+      { name: 'Omar Farooq', role: 'Projects', x: 20, y: 9, face: N, sex: 'm', pose: 'desk' },
+      { name: 'Nadia Hussain', role: 'Manager', x: 9, y: 8, face: Wd, sex: 'f' },
     ],
   },
   {
@@ -49,9 +49,9 @@ export const SCENARIOS = [
     fire: { growth: 0.05, spread: 0.02, smoke: 0.22 },
     correct: ['wetchem'], timeLimit: 300,
     npcs: [
-      { name: 'Hina Raza', role: 'Finance', x: 29, y: 22, face: N },
-      { name: 'Tom Ellis', role: 'Logistics', x: 31, y: 24, face: N },
-      { name: 'Usman Tariq', role: 'Reception', x: 38, y: 19, face: N },
+      { name: 'Hina Raza', role: 'Finance', x: 29, y: 22, face: N, sex: 'f', pose: 'desk' },
+      { name: 'Tom Ellis', role: 'Logistics', x: 31, y: 24, face: N, sex: 'm' },
+      { name: 'Usman Tariq', role: 'Reception', x: 38, y: 17, face: S, sex: 'm', pose: 'desk' },
     ],
   },
   {
@@ -65,12 +65,12 @@ export const SCENARIOS = [
     fire: { growth: 0.14, spread: 0.24, smoke: 0.55 },
     bag: { x: 8, y: 6 }, timeLimit: 420,
     npcs: [
-      { name: 'Grace Liu', role: 'Projects', x: 15, y: 5, face: S },
-      { name: 'Omar Farooq', role: 'Projects', x: 20, y: 9, face: N },
-      { name: 'Ayesha Malik', role: 'Accounts', x: 7, y: 18, face: N },
-      { name: 'Daniel Okoro', role: 'Sales · wearing headphones', x: 19, y: 22, face: S, aware: false, headphones: true },
-      { name: 'Priya Nair', role: 'Visitor · in the washroom', x: 39, y: 8, face: Wd, aware: false },
-      { name: 'Usman Tariq', role: 'Reception', x: 38, y: 19, face: N },
+      { name: 'Grace Liu', role: 'Projects', x: 15, y: 5, face: S, sex: 'f', pose: 'desk' },
+      { name: 'Omar Farooq', role: 'Projects', x: 20, y: 9, face: N, sex: 'm', pose: 'desk' },
+      { name: 'Ayesha Malik', role: 'Accounts', x: 7, y: 18, face: N, sex: 'f', pose: 'desk' },
+      { name: 'Daniel Okoro', role: 'Sales · wearing headphones', x: 19, y: 22, face: S, aware: false, headphones: true, sex: 'm', pose: 'desk' },
+      { name: 'Priya Nair', role: 'Visitor · in the washroom', x: 39, y: 8, face: Wd, aware: false, sex: 'f', avatar: 'female-adult-05' },
+      { name: 'Usman Tariq', role: 'Reception', x: 38, y: 17, face: S, sex: 'm', pose: 'desk' },
     ],
   },
   {
@@ -87,8 +87,8 @@ export const SCENARIOS = [
     fire: { growth: 0.12, spread: 0.12, smoke: 0.7 },
     bag: { x: 19, y: 23 }, timeLimit: 420,
     npcs: [
-      { name: 'Rashid Ali', role: 'Security', x: 38, y: 20, face: N },
-      { name: 'Maria Santos', role: 'Cleaner · wearing headphones', x: 9, y: 22, face: E, aware: false, headphones: true },
+      { name: 'Rashid Ali', role: 'Security', x: 38, y: 17, face: S, sex: 'm', pose: 'desk', avatar: 'security-male-01' },
+      { name: 'Maria Santos', role: 'Cleaner · wearing headphones', x: 9, y: 22, face: E, aware: false, headphones: true, sex: 'f', avatar: 'female-adult-09' },
     ],
   },
 ];

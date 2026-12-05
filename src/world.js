@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MAP, W, H, CEIL, CELL, ZONES, FIXTURES, idx, ch, cellDef, zoneAt, wallDir } from './building.js';
 import { EXT } from './equipment.js';
+import { Models, furniture } from './models.js';
 
 const C = (x) => x + 0.5; // cell centre → world coordinate
 
@@ -76,6 +77,7 @@ export class World {
     this.lightPanels = [];
     this.lightPanelMat = null;
     this.ledMats = [];
+    this.chairs = []; // seats NPCs can sit on: { x, z, rot, obj }
     this.build();
   }
 
@@ -201,6 +203,40 @@ export class World {
     return b;
   }
 
+  // Place a scanned furniture model (front faces +Z before rotation). Returns null if not loaded.
+  placeModel(name, x, z, rot = 0, scale = 1) {
+    const m = furniture(name);
+    if (!m) return null;
+    m.position.set(x, 0, z);
+    m.rotation.y = rot;
+    if (scale !== 1) m.scale.setScalar(scale);
+    this.scene.add(m);
+    return m;
+  }
+
+  // Chairs around meeting / break-room / reception tables (edge cells only).
+  tableChairs(x, y, zone) {
+    const cx = C(x), cz = C(y);
+    const name = zone === 'meeting' ? 'visitor_chair' : zone === 'kitchen' ? 'dining_chair' : 'office_chair';
+    const sides = zone === 'lobby' ? [[0, -1]] : [[0, -1], [0, 1], [-1, 0], [1, 0]];
+    for (const [dx, dy] of sides) {
+      if (ch(x + dx, y + dy) === 'T') continue;
+      if (dx && zone !== 'meeting') continue; // only the long sides elsewhere
+      const d = zone === 'meeting' ? 0.78 : 0.68;
+      const px = cx + dx * d, pz = cz + dy * d;
+      const rot = Math.atan2(-dx, -dy) + (Math.random() - 0.5) * 0.25; // face the table
+      const obj = this.placeModel(name, px, pz, rot);
+      if (!obj) {
+        const g = new THREE.Group();
+        this.box(0.46, 0.06, 0.44, this.mats.fabric, 0, 0.46, 0, g);
+        this.box(0.44, 0.45, 0.05, this.mats.fabric, 0, 0.72, -0.2, g);
+        for (const [lx, lz] of [[-0.2, -0.18], [0.2, -0.18], [-0.2, 0.18], [0.2, 0.18]]) this.box(0.03, 0.44, 0.03, this.mats.darkMetal, lx, 0.22, lz, g);
+        g.position.set(px, 0, pz); g.rotation.y = rot; this.scene.add(g);
+        this.chairs.push({ x: px, z: pz, rot, obj: g });
+      } else this.chairs.push({ x: px, z: pz, rot, obj });
+    }
+  }
+
   buildFurniture() {
     const M = this.mats;
     const screenMat = new THREE.MeshStandardMaterial({ color: '#0d0f12', emissive: '#1d3350', emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.2 });
@@ -223,25 +259,54 @@ export class World {
           this.box(0.55, 0.34, 0.03, screenMat, cx, 1.0, cz + inner * 0.25);
           this.box(0.05, 0.2, 0.05, M.darkMetal, cx, 0.83, cz + inner * 0.27);
           this.box(0.42, 0.02, 0.14, M.black, cx, 0.77, cz - inner * 0.08);
-          const chair = new THREE.Group();
-          this.box(0.48, 0.08, 0.46, M.fabric, 0, 0.46, 0, chair);
-          this.box(0.46, 0.5, 0.06, M.fabric, 0, 0.75, -inner * 0.22, chair);
-          this.box(0.05, 0.42, 0.05, M.darkMetal, 0, 0.22, 0, chair);
-          chair.position.set(cx + (Math.random() - 0.5) * 0.1, 0, cz - inner * 0.62);
-          chair.rotation.y = (Math.random() - 0.5) * 0.4;
-          this.scene.add(chair);
+          const exec = z.id === 'manager';
+          const cxp = cx + (Math.random() - 0.5) * 0.1, czp = cz - inner * 0.62;
+          const rot = (inner === 1 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.3;
+          let chair = this.placeModel(exec ? 'exec_chair' : 'office_chair', cxp, czp, rot);
+          if (!chair) {
+            chair = new THREE.Group();
+            this.box(0.48, 0.08, 0.46, M.fabric, 0, 0.46, 0, chair);
+            this.box(0.46, 0.5, 0.06, M.fabric, 0, 0.75, -0.22, chair);
+            this.box(0.05, 0.42, 0.05, M.darkMetal, 0, 0.22, 0, chair);
+            chair.position.set(cxp, 0, czp); chair.rotation.y = rot;
+            this.scene.add(chair);
+          }
+          this.chairs.push({ x: cxp, z: czp, rot, obj: chair });
+          // drawer pedestal under alternate desks
+          if ((x + y) % 2 === 0) this.placeModel('pedestal', cx + 0.28, cz + inner * 0.1, inner === 1 ? 0 : Math.PI, 0.96);
+        } else if (z?.id === 'meeting' || z?.id === 'kitchen' || z?.id === 'lobby') {
+          this.box(0.08, 0.72, 0.08, M.darkMetal, cx, 0.36, cz);
+          this.tableChairs(x, y, z.id);
         } else {
           this.box(0.08, 0.72, 0.08, M.darkMetal, cx, 0.36, cz);
         }
         top.castShadow = true;
       } else if (k === 'S') {
-        this.box(0.95, 1.85, 0.6, M.cabinet, cx, 0.925, cz);
-        for (let s = 0; s < 4; s++) this.box(0.9, 0.02, 0.02, M.darkMetal, cx, 0.3 + s * 0.45, cz + 0.31, this.scene, false);
+        const zid = zoneAt(x, y)?.id;
+        // back against the wall that runs along the row of units
+        const vRun = ch(x, y - 1) === 'S' || ch(x, y + 1) === 'S';
+        const walls = [[0, -1], [-1, 0], [1, 0], [0, 1]].filter(([dx, dy]) => cellDef(x + dx, y + dy).wall);
+        const wd = walls.find(([dx]) => (dx !== 0) === vRun) || walls[0] || [0, -1];
+        // fridge (kitchen) and washroom cupboards stay as simple units
+        if (zid === 'kitchen' || zid === 'wc' || !this.placeModel('bookcase', cx + wd[0] * 0.3, cz + wd[1] * 0.3, Math.atan2(-wd[0], -wd[1]))) {
+          this.box(0.95, 1.85, 0.6, M.cabinet, cx, 0.925, cz);
+          for (let s = 0; s < 4; s++) this.box(0.9, 0.02, 0.02, M.darkMetal, cx, 0.3 + s * 0.45, cz + 0.31, this.scene, false);
+        }
       } else if (k === 'B') {
-        const sofaMat = zoneAt(x, y)?.id === 'lobby' ? M.fabric2 : M.fabricBlue;
-        this.box(0.98, 0.42, 0.85, sofaMat, cx, 0.21, cz);
-        const wd = wallDir(x, y);
-        this.box(wd[0] ? 0.2 : 0.98, 0.45, wd[1] ? 0.2 : 0.85, sofaMat, cx + wd[0] * 0.38, 0.62, cz + wd[1] * 0.33);
+        // sofas come in pairs of cells: one two-seater model per pair, back to the wall
+        const vert = ch(x, y + 1) === 'B' || ch(x, y - 1) === 'B';
+        const first = vert ? ch(x, y - 1) !== 'B' : ch(x - 1, y) !== 'B';
+        let face;
+        if (vert) { const wd = wallDir(x, y); face = [-(wd[0] || -1), 0]; }
+        else face = cellDef(x, y - 1).wall ? [0, 1] : [0, -1];
+        const ox = vert ? cx : cx + 0.5, oz = vert ? cz + 0.5 : cz;
+        if (first) this.placeModel('sofa', ox, oz, Math.atan2(face[0], face[1]));
+        if (!Models.furniture.sofa) {
+          const sofaMat = zoneAt(x, y)?.id === 'lobby' ? M.fabric2 : M.fabricBlue;
+          this.box(0.98, 0.42, 0.85, sofaMat, cx, 0.21, cz);
+          const wd = wallDir(x, y);
+          this.box(wd[0] ? 0.2 : 0.98, 0.45, wd[1] ? 0.2 : 0.85, sofaMat, cx + wd[0] * 0.38, 0.62, cz + wd[1] * 0.33);
+        }
       } else if (k === 'K' || k === 'V') {
         this.box(0.98, 0.88, 0.7, M.cabinet, cx + 0.12, 0.44, cz);
         this.box(1.0, 0.04, 0.74, k === 'V' ? M.black : M.counter, cx + 0.12, 0.9, cz);
@@ -269,6 +334,8 @@ export class World {
       s.position.set(C(l.x) - 0.47, 1.55, C(l.y) - 1.0); s.rotation.y = -Math.PI / 2;
       this.scene.add(s);
     }
+    // low table in front of the reception sofa
+    this.placeModel('coffee_table', 36.65, 23.0, Math.PI / 2);
     // plants for the lobby
     for (const [x, y] of [[40, 15], [36, 25], [4, 15], [13, 4]]) {
       this.box(0.4, 0.45, 0.4, M.darkMetal, C(x), 0.22, C(y));

@@ -35,6 +35,7 @@ Each scenario can be run in two modes:
 - **Colleagues.** NPCs react to the alarm after a realistic delay and find their own route out, avoiding fire. Some can't hear the alarm (headphones, washroom) and have to be warned in person. Anyone left behind is reported at the roll call.
 - **Doors.** You can feel a door for heat before opening it. Opening a hot door causes a burst of flame and smoke. Closing doors behind you is rewarded.
 - **Signage and equipment.** Exit signs point along the real routes to the assembly point. The building also has call points, extinguisher signs and wall-mounted evacuation plans (also viewable in-game with `M`).
+- **Realistic people and furniture.** Colleagues are rigged, motion-captured 3D people. They sit at their desks working, look around when the alarm sounds, stand up and walk out. The office is furnished with scanned real-world chairs, sofas, bookcases and drawer units. If the model files can't be loaded, the simulator falls back to simple shapes.
 - **Sound.** The alarm sounder, flames, extinguisher discharge, coughing and doors are all synthesised in the browser, with no audio files.
 
 ## Assessment and reporting
@@ -83,7 +84,7 @@ python3 -m http.server 8080
 
 Then open http://localhost:8080.
 
-Three.js 0.170 is loaded from the jsDelivr CDN through the import map in `index.html`. For offline or air-gapped sites, download `three.module.js` and `examples/jsm/environments/RoomEnvironment.js` and point the import map at the local copies.
+Three.js 0.170 is loaded from the jsDelivr CDN through the import map in `index.html`. For offline or air-gapped sites, download the `three` package and point the import map's `three` and `three/addons/` entries at the local copies (FireReady uses `RoomEnvironment`, `GLTFLoader`, `SkeletonUtils` and the meshopt decoder from the addons).
 
 Opening `index.html` directly from disk (`file://`) won't work, because browsers block ES modules there.
 
@@ -114,13 +115,22 @@ src/scenarios.js    training scenarios          ← edit to add exercises
 src/fire.js         fire & smoke simulation (grid based)
 src/fx.js           flames, embers, smoke layer, extinguisher spray
 src/world.js        3D construction of the building, doors, signage
-src/agents.js       route finding + colleagues (NPCs)
+src/agents.js       route finding + colleagues (NPCs), walk and sit animation
+src/models.js       loads the 3D people, motion clips and furniture
 src/player.js       first-person movement and collisions
 src/equipment.js    extinguisher types and fire-class ratings
 src/scoring.js      scoring rubric and report data
 src/audio.js        synthesised sound
 src/ui.js           menus, records, report, certificate
+assets/people/      rigged 3D people (Microsoft Rocketbox, MIT)
+assets/motions/     motion-capture clips (Microsoft Rocketbox, MIT)
+assets/furniture/   scanned furniture (Amazon Berkeley Objects, CC BY 4.0)
+assets/CREDITS.md   asset credits and licences
 ```
+
+## 3D asset credits
+
+The people and motion clips are from the Microsoft Rocketbox Avatar Library (Copyright (c) 2020 Microsoft, MIT License; Gonzalez-Franco et al. 2020). The furniture models are by Amazon.com from the Amazon Berkeley Objects dataset (CC BY 4.0). Full details, the changes made, and the licence texts are in [`assets/CREDITS.md`](assets/CREDITS.md). Keep that folder's licence files with any copy you deploy. The assets add about 17 MB, loaded once when the app opens.
 
 ## Notes
 

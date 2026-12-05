@@ -7,7 +7,8 @@ import { FireSim } from './fire.js';
 import { FireFX } from './fx.js';
 import { EXT, hazardFor } from './equipment.js';
 import { Player } from './player.js';
-import { NPC, distanceField, downhill, walkable } from './agents.js';
+import { NPC, makeWarden, distanceField, downhill, walkable } from './agents.js';
+import { loadModels, furniture, Models } from './models.js';
 import { Audio } from './audio.js';
 import { SCENARIOS } from './scenarios.js';
 import { Assessment, fmt } from './scoring.js';
@@ -73,11 +74,19 @@ function buildScene(sc, forMenu = false) {
     const n = downhill(base, x, y);
     if (n) world.addDirectionalSign(x, y, n[0] - x, n[1] - y);
   }
+  // the fire warden waits beside the assembly point, facing the people gathering there
+  const warden = makeWarden(scene, 8.5, 2.5, Math.PI);
   if (sc.prop?.kind === 'bin') {
+    const real = furniture('bin');
+    if (real) {
+      real.scale.setScalar(0.42 / real.userData.size.y);
+      real.position.set(sc.prop.x + 0.5, 0, sc.prop.y + 0.5); scene.add(real);
+    } else {
     const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.15, 0.42, 16, 1, true), new THREE.MeshStandardMaterial({ color: '#555b60', metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
     bin.position.set(sc.prop.x + 0.5, 0.21, sc.prop.y + 0.5); scene.add(bin);
+    }
   }
-  return { scene, world, sim, fx, assembly };
+  return { scene, world, sim, fx, assembly, warden };
 }
 
 // ---------- menu backdrop: orbiting view of the building ----------
@@ -89,6 +98,8 @@ function setupMenuScene(sc) {
   menuScene.scene.traverse((o) => { if (o.isMesh && o.position.y >= CEIL - 0.02 && o.geometry?.parameters?.width >= 40) o.visible = false; });
   menuScene.t = 0;
   menuScene.sc = sc;
+  // colleagues at work in the backdrop
+  menuScene.npcs = Models.ready ? sc.npcs.map((d, k) => new NPC(menuScene.scene, d, k, menuScene.world)) : [];
   camera.removeFromParent();
 }
 
@@ -109,7 +120,7 @@ function startScenario() {
   G.torch.position.set(0.15, -0.1, 0); G.torch.target.position.set(0, 0, -1);
   camera.add(G.torch, G.torch.target);
   G.torch.visible = !!sc.night;
-  G.npcs = sc.npcs.map((d, k) => new NPC(G.scene, d, k));
+  G.npcs = sc.npcs.map((d, k) => new NPC(G.scene, d, k, G.world));
   G.A = new Assessment(sc, settings);
   G.scorch = new Float32Array(W * H);
   if (sc.bag) {
@@ -161,6 +172,7 @@ function goMenu() {
 
 function disposeScene(scene) {
   scene.traverse((o) => {
+    if (o.userData.shared) return; // loaded models are reused by every scene
     if (o.geometry) o.geometry.dispose();
     const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
     for (const m of ms) { for (const k of ['map', 'emissiveMap']) m[k]?.dispose?.(); m.dispose(); }
@@ -514,6 +526,7 @@ function update(dt) {
   G.fieldT -= dt;
   if (G.fieldT <= 0) { G.field = computeField(); G.fieldT = 1; }
   for (const n of G.npcs) n.update(dt, G.field, sim);
+  G.warden?.update(dt, false, 0, false);
   // doors swing
   for (const d of G.world.doors) {
     const target = d.closed ? 0 : 1;
@@ -720,6 +733,8 @@ function frame(now) {
     const ms = menuScene;
     for (let k = 0; k < 3; k++) ms.sim.step(dt / 3);
     ms.fx.update(dt, ms.sim, camera.position);
+    for (const n of ms.npcs) n.body.update(dt, false, 0, false);
+    ms.warden?.update(dt, false, 0, false);
     // slow orbit around the fire's origin, framed in the area right of the menu panel
     const a = ms.t * 0.05 + 0.9, f = ms.sc.ignite[0];
     const fx = f.x + 0.5, fz = f.y + 0.5;
@@ -778,3 +793,16 @@ renderLearn();
 renderSettings((k) => { if (k === 'vol') audio.setVolume(settings.vol); });
 pick(SCENARIOS[0].id);
 requestAnimationFrame(frame);
+
+// realistic people and furniture load in the background; the simple stand-ins are used until then
+{
+  const btn = $('#startBtn'), label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Loading 3D people & furniture… 0%';
+  loadModels((f) => { btn.textContent = `Loading 3D people & furniture… ${Math.round(f * 100)}%`; })
+    .catch((e) => console.warn('3D models unavailable, using simple shapes', e))
+    .finally(() => {
+      btn.disabled = false; btn.textContent = label;
+      if (Models.ready && (G.state === 'menu' || G.state === 'brief')) pick(G.scenario.id);
+    });
+}
