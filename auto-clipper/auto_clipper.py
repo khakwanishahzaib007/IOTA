@@ -613,6 +613,10 @@ def parse_args(argv=None):
 
     g = p.add_argument_group("Other")
     g.add_argument("--plan-only", action="store_true", help="Only list the chosen moments, don't render")
+    g.add_argument("--plan", help="JSON file with hand-picked clips to render instead of auto-picking: "
+                   '[{"start": 125.0, "end": 160.5, "title": "...", "caption": "..."}, ...]')
+    g.add_argument("--hashtags", default="",
+                   help="Hashtags added to every post caption, e.g. \"#fortnitecreative #uefn\"")
     g.add_argument("--preset", default="veryfast", help="x264 speed preset (ultrafast..slow)")
     g.add_argument("--keep-ass", action="store_true", help="Keep the .ass caption files")
     return p.parse_args(argv)
@@ -645,7 +649,13 @@ def main(argv=None) -> None:
     # 2. Pick moments
     log(f"[2/3] Finding the best {args.clips} moments...")
     clips = None
-    if args.ai:
+    if args.plan:
+        raw = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        clips = [Clip(float(c["start"]), float(c["end"]), title=c.get("title", ""),
+                      caption=c.get("caption", ""), reason=c.get("reason", "")) for c in raw]
+        for c in clips:
+            c.text = " ".join(s["text"] for s in segments if s["end"] > c.start and s["start"] < c.end)
+    elif args.ai:
         clips = pick_ai(segments, args.clips, args.min_len, args.max_len, args.niche, args.ai_model)
     if clips is None:
         energy = audio_energy(video)
@@ -659,6 +669,8 @@ def main(argv=None) -> None:
         if not c.caption:
             tags = " ".join(f"#{k.strip().replace(' ', '')}" for k in args.keywords.split(",") if k.strip())
             c.caption = f"{c.title} {tags}".strip()
+        if args.hashtags and args.hashtags not in c.caption:
+            c.caption = f"{c.caption} {args.hashtags}".strip()
 
     for k, c in enumerate(clips, 1):
         log(f"  #{k:02d}  {fmt_ts(c.start)} - {fmt_ts(c.end)}  ({c.duration:.0f}s)  {c.title[:70]}")

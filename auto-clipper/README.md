@@ -46,6 +46,8 @@ The clips are saved in a new folder next to the video, for example `podcast_clip
 | Non-English video | `--language es` (or let it auto-detect) |
 | NVIDIA GPU (much faster) | `--gpu` (needs CUDA 12 + cuDNN installed) |
 | Just see which moments it would pick | `--plan-only` |
+| Add a campaign's required hashtags to every caption | `--hashtags "#fortnitecreative #uefn"` |
+| Render your own hand-picked moments | `--plan my_clips.json` (list of `{"start", "end", "title", "caption"}` in seconds) |
 | Different caption style | `--highlight green --words-per-line 2 --font "Impact"` |
 | No title at the top | `--title-secs 0` |
 
