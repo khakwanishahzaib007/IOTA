@@ -39,6 +39,10 @@ Note: Gmail caps daily sending; for many users, use a transactional provider wit
 
 ## Deploying
 
+**Netlify (what iota-fast.netlify.app runs on):** `netlify.toml` serves `public/` from the CDN and runs the Express app on Netlify Server for `/api/*` (`netlify/server/index.mjs`). Data lives in Netlify Database (Postgres), with the schema and catalog in `netlify/database/migrations/`, applied on each deploy. Uploads go to Netlify Blobs. Set `NODE_ENV=production`, `TRUST_PROXY=true`, `OTP_SECRET`, `ADMIN_EMAILS` and the `SMTP_*` / `MAIL_FROM` variables on the site, then redeploy. After editing `server/seed-data.js`, run `npm run db:catalog` to add a new catalog migration. Never edit a migration that has already been deployed. `npm run test:pg` runs the tests against Postgres.
+
+**Elsewhere (Docker):**
+
 The repo includes a `Dockerfile`, so any host that builds Docker images and offers a persistent volume works (Railway, Render, Fly.io, a VPS).
 
 **Railway (step by step):**
