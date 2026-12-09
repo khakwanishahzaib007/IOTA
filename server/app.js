@@ -5,9 +5,9 @@ import { authRoutes, loadUser } from './routes/auth.js';
 import { catalogRoutes } from './routes/catalog.js';
 import { resourceRoutes } from './routes/resources.js';
 
-export function createApp({ db, config, mailer }) {
+export function createApp({ db, config, mailer, storage, serveStatic = true }) {
   const app = express();
-  const ctx = { db, config, mailer };
+  const ctx = { db, config, mailer, storage };
   if (config.trustProxy) app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
@@ -42,8 +42,10 @@ export function createApp({ db, config, mailer }) {
     res.json({ appName: config.appName, emailDomain: config.allowedDomains[0], maxUploadMb: config.maxUploadMb }));
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found.')));
 
-  app.use(express.static(config.publicDir, { index: 'index.html', maxAge: config.production ? '1h' : 0 }));
-  app.get('/{*path}', (_req, res) => res.sendFile('index.html', { root: config.publicDir }));
+  if (serveStatic) {
+    app.use(express.static(config.publicDir, { index: 'index.html', maxAge: config.production ? '1h' : 0 }));
+    app.get('/{*path}', (_req, res) => res.sendFile('index.html', { root: config.publicDir }));
+  }
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, _next) => {

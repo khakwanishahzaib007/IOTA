@@ -4,23 +4,38 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../server/config.js';
-import { openDb } from '../server/db.js';
+import { openPostgres, openSqlite } from '../server/db.js';
+import { diskStorage } from '../server/storage.js';
 import { createApp } from '../server/app.js';
 
+// TEST_DB=postgres runs the whole suite against a local Postgres with the Netlify migrations applied.
+const BACKEND = process.env.TEST_DB === 'postgres' ? 'postgres' : 'sqlite';
 const sent = new Map(); // email → last OTP
-let server, base, tmp;
+let server, base, tmp, db, pgServer;
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'iota-test-'));
-  const config = { ...loadConfig({ ADMIN_EMAILS: 'admin@nu.edu.pk, dean@isb.nu.edu.pk' }), uploadDir: path.join(tmp, 'uploads') };
+  const config = loadConfig({ ADMIN_EMAILS: 'admin@nu.edu.pk, dean@isb.nu.edu.pk' });
   const mailer = { configured: true, sendOtp: async (email, code) => sent.set(email, code) };
-  const app = createApp({ db: openDb(':memory:'), config, mailer });
+  if (BACKEND === 'postgres') {
+    const { NetlifyDB } = await import('@netlify/database-dev');
+    pgServer = new NetlifyDB();
+    const url = await pgServer.start();
+    await pgServer.applyMigrations(path.resolve('netlify/database/migrations'));
+    db = await openPostgres(url);
+  } else {
+    db = await openSqlite(':memory:');
+  }
+  const storage = await diskStorage(path.join(tmp, 'uploads'));
+  const app = createApp({ db, config, mailer, storage });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
 
-after(() => {
+after(async () => {
   server?.close();
+  await db?.close();
+  await pgServer?.stop();
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 

@@ -4,7 +4,13 @@ export function createMailer(config) {
   const { smtp, appName } = config;
 
   if (!smtp.host) {
-    if (config.production) throw new Error('SMTP_HOST must be set in production so OTP emails can be sent.');
+    if (config.production) {
+      console.error('SMTP_HOST is not set: sign-in codes cannot be emailed until it is.');
+      return {
+        configured: false,
+        async sendOtp() { throw new Error('SMTP is not configured.'); },
+      };
+    }
     return {
       configured: false,
       async sendOtp(email, code) {

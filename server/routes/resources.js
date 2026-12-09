@@ -1,10 +1,8 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import path from 'node:path';
 import { Router } from 'express';
 import multer from 'multer';
 import { HttpError, cleanText, requireAdmin, requireAuth, toId } from '../http.js';
-import { tx } from '../db.js';
 
 export const TYPES = ['lecture', 'notes', 'past_paper', 'other'];
 export const EXAMS = ['quiz', 'assignment', 'sessional-1', 'sessional-2', 'mid', 'final', 'other'];
@@ -71,16 +69,11 @@ function safeHttpUrl(value) {
   return u.toString();
 }
 
-export function resourceRoutes({ db, config }) {
+export function resourceRoutes({ db, config, storage }) {
   const r = Router();
-  fs.mkdirSync(config.uploadDir, { recursive: true });
 
   const upload = multer({
-    storage: multer.diskStorage({
-      destination: config.uploadDir,
-      filename: (_req, file, cb) =>
-        cb(null, crypto.randomBytes(16).toString('hex') + path.extname(file.originalname).toLowerCase()),
-    }),
+    storage: multer.memoryStorage(),
     limits: { fileSize: config.maxUploadMb * 1024 * 1024, files: 1, fields: 20 },
     fileFilter: (_req, file, cb) => {
       const ext = path.extname(file.originalname).toLowerCase();
@@ -102,18 +95,19 @@ export function resourceRoutes({ db, config }) {
       }),
     );
 
-  const getResource = db.prepare(`
+  const getResource = (id) => db.get(`
     SELECT r.*, u.name AS uploader_name, u.email AS uploader_email
-    FROM resources r LEFT JOIN users u ON u.id = r.uploader_id WHERE r.id = ?`);
+    FROM resources r LEFT JOIN users u ON u.id = r.uploader_id WHERE r.id = ?`, id);
 
   const canSee = (row, user) => row.status === 'approved' || row.uploader_id === user.id || !!user.is_admin;
 
   r.post('/courses/:id/resources', requireAuth, async (req, res) => {
     const courseId = toId(req.params.id);
-    if (!db.prepare('SELECT 1 FROM courses WHERE id = ?').get(courseId)) throw new HttpError(404, 'Course not found.');
+    if (!(await db.get('SELECT 1 AS x FROM courses WHERE id = ?', courseId))) throw new HttpError(404, 'Course not found.');
 
     await runUpload(req, res);
     const file = req.file;
+    let fileKey = null;
     try {
       const b = req.body ?? {};
       const type = String(b.type ?? '');
@@ -140,32 +134,36 @@ export function resourceRoutes({ db, config }) {
       }
       if (type === 'past_paper' && !year) throw new HttpError(400, 'Add the year of this past paper.');
 
+      if (file) {
+        fileKey = crypto.randomBytes(16).toString('hex') + path.extname(file.originalname).toLowerCase();
+        await storage.put(fileKey, file.buffer);
+      }
       const status = config.autoApprove || req.user.is_admin ? 'approved' : 'pending';
-      const { lastInsertRowid } = db.prepare(`
+      const { id } = await db.get(`
         INSERT INTO resources (course_id, uploader_id, type, title, description, exam, term, year, instructor,
           url, file_key, file_name, file_size, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
         courseId, req.user.id, type, title, description, exam, term, year, instructor, url,
-        file?.filename ?? null,
+        fileKey,
         file ? file.originalname.replace(/[\r\n"\\/]/g, '_').slice(0, 200) : null,
         file?.size ?? null, status, Date.now(),
       );
-      res.status(201).json(publicResource(getResource.get(Number(lastInsertRowid)), req.user));
+      res.status(201).json(publicResource(await getResource(id), req.user));
     } catch (err) {
-      if (file) fs.rm(file.path, { force: true }, () => {});
+      if (fileKey) await storage.remove(fileKey).catch(() => {});
       throw err;
     }
   });
 
-  r.get('/resources/:id/file', requireAuth, (req, res) => {
-    const row = getResource.get(toId(req.params.id));
+  r.get('/resources/:id/file', requireAuth, async (req, res) => {
+    const row = await getResource(toId(req.params.id));
     if (!row || !row.file_key || !canSee(row, req.user)) throw new HttpError(404, 'File not found.');
-    const filePath = path.join(config.uploadDir, path.basename(row.file_key));
-    if (!fs.existsSync(filePath)) throw new HttpError(404, 'File not found.');
+    const data = await storage.get(row.file_key);
+    if (!data) throw new HttpError(404, 'File not found.');
 
     const kind = FILE_TYPES[path.extname(row.file_key)] ?? { mime: 'application/octet-stream' };
     const disposition = kind.inline && req.query.download !== '1' ? 'inline' : 'attachment';
-    if (row.status === 'approved') db.prepare('UPDATE resources SET downloads = downloads + 1 WHERE id = ?').run(row.id);
+    if (row.status === 'approved') await db.run('UPDATE resources SET downloads = downloads + 1 WHERE id = ?', row.id);
 
     res.setHeader('Content-Type', kind.mime);
     // Browsers' built-in PDF viewers break under a sandbox CSP; every other type gets one.
@@ -173,27 +171,27 @@ export function resourceRoutes({ db, config }) {
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.setHeader(
       'Content-Disposition',
-      `${disposition}; filename="${row.file_name.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
+      `${disposition}; filename="${row.file_name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '_')}"; filename*=UTF-8''${encodeURIComponent(row.file_name)}`,
     );
-    fs.createReadStream(filePath).pipe(res);
+    res.end(data);
   });
 
-  r.delete('/resources/:id', requireAuth, (req, res) => {
-    const row = getResource.get(toId(req.params.id));
+  r.delete('/resources/:id', requireAuth, async (req, res) => {
+    const row = await getResource(toId(req.params.id));
     if (!row || !canSee(row, req.user)) throw new HttpError(404, 'Not found.');
     if (row.uploader_id !== req.user.id && !req.user.is_admin) throw new HttpError(403, 'You can only delete your own uploads.');
-    db.prepare('DELETE FROM resources WHERE id = ?').run(row.id);
-    if (row.file_key) fs.rm(path.join(config.uploadDir, path.basename(row.file_key)), { force: true }, () => {});
+    await db.run('DELETE FROM resources WHERE id = ?', row.id);
+    if (row.file_key) await storage.remove(row.file_key).catch((err) => console.error('Could not delete file', err));
     res.json({ ok: true });
   });
 
   // ── Admin moderation ───────────────────────────────────────────────────
-  r.get('/admin/resources', requireAdmin, (req, res) => {
+  r.get('/admin/resources', requireAdmin, async (req, res) => {
     const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT r.*, c.code AS course_code, c.title AS course_title, u.name AS uploader_name, u.email AS uploader_email
       FROM resources r JOIN courses c ON c.id = r.course_id LEFT JOIN users u ON u.id = r.uploader_id
-      WHERE r.status = ? ORDER BY r.created_at ${status === 'pending' ? 'ASC' : 'DESC'} LIMIT 200`).all(status);
+      WHERE r.status = ? ORDER BY r.created_at ${status === 'pending' ? 'ASC' : 'DESC'} LIMIT 200`, status);
     res.json(rows.map((row) => ({
       ...publicResource(row, req.user),
       course_code: row.course_code,
@@ -202,28 +200,28 @@ export function resourceRoutes({ db, config }) {
     })));
   });
 
-  r.post('/admin/resources/:id/status', requireAdmin, (req, res) => {
+  r.post('/admin/resources/:id/status', requireAdmin, async (req, res) => {
     const status = req.body?.status;
     if (!['approved', 'rejected', 'pending'].includes(status)) throw new HttpError(400, 'Invalid status.');
-    const { changes } = db.prepare('UPDATE resources SET status = ?, reviewed_at = ? WHERE id = ?')
-      .run(status, Date.now(), toId(req.params.id));
+    const { changes } = await db.run('UPDATE resources SET status = ?, reviewed_at = ? WHERE id = ?',
+      status, Date.now(), toId(req.params.id));
     if (!changes) throw new HttpError(404, 'Not found.');
     res.json({ ok: true });
   });
 
-  r.get('/admin/stats', requireAdmin, (_req, res) => {
-    const one = (sql) => db.prepare(sql).get().n;
+  r.get('/admin/stats', requireAdmin, async (_req, res) => {
+    const one = async (sql) => (await db.get(sql)).n;
     res.json({
-      users: one('SELECT COUNT(*) AS n FROM users'),
-      onboarded: one('SELECT COUNT(DISTINCT user_id) AS n FROM user_courses'),
-      courses: one('SELECT COUNT(*) AS n FROM courses'),
-      approved: one("SELECT COUNT(*) AS n FROM resources WHERE status = 'approved'"),
-      pending: one("SELECT COUNT(*) AS n FROM resources WHERE status = 'pending'"),
-      downloads: one('SELECT COALESCE(SUM(downloads), 0) AS n FROM resources'),
+      users: await one('SELECT COUNT(*) AS n FROM users'),
+      onboarded: await one('SELECT COUNT(DISTINCT user_id) AS n FROM user_courses'),
+      courses: await one('SELECT COUNT(*) AS n FROM courses'),
+      approved: await one("SELECT COUNT(*) AS n FROM resources WHERE status = 'approved'"),
+      pending: await one("SELECT COUNT(*) AS n FROM resources WHERE status = 'pending'"),
+      downloads: await one('SELECT COALESCE(SUM(downloads), 0) AS n FROM resources'),
     });
   });
 
-  r.post('/admin/courses', requireAdmin, (req, res) => {
+  r.post('/admin/courses', requireAdmin, async (req, res) => {
     const code = cleanText(req.body?.code, { max: 12, required: true, field: 'Code' }).toUpperCase().replace(/\s/g, '');
     if (!/^[A-Z]{2,4}\d{3,4}[A-Z]?$/.test(code)) throw new HttpError(400, 'Course code looks like CS2001.');
     const title = cleanText(req.body?.title, { max: 120, required: true, field: 'Title' });
@@ -234,12 +232,12 @@ export function resourceRoutes({ db, config }) {
       streamId = toId(req.body.stream_id);
       sem = Number(req.body.semester);
       if (!Number.isInteger(sem) || sem < 1 || sem > 8) throw new HttpError(400, 'Semester must be 1–8.');
-      if (!db.prepare('SELECT 1 FROM streams WHERE id = ?').get(streamId)) throw new HttpError(400, 'Unknown stream.');
+      if (!(await db.get('SELECT 1 AS x FROM streams WHERE id = ?', streamId))) throw new HttpError(400, 'Unknown stream.');
     }
-    if (db.prepare('SELECT 1 FROM courses WHERE code = ?').get(code)) throw new HttpError(409, `${code} already exists.`);
-    const courseId = tx(db, () => {
-      const id = Number(db.prepare('INSERT INTO courses (code, title, credit_hours) VALUES (?, ?, ?)').run(code, title, ch).lastInsertRowid);
-      if (streamId) db.prepare('INSERT INTO stream_courses (stream_id, course_id, semester) VALUES (?, ?, ?)').run(streamId, id, sem);
+    if (await db.get('SELECT 1 AS x FROM courses WHERE code = ?', code)) throw new HttpError(409, `${code} already exists.`);
+    const courseId = await db.tx(async (t) => {
+      const { id } = await t.get('INSERT INTO courses (code, title, credit_hours) VALUES (?, ?, ?) RETURNING id', code, title, ch);
+      if (streamId) await t.run('INSERT INTO stream_courses (stream_id, course_id, semester) VALUES (?, ?, ?)', streamId, id, sem);
       return id;
     });
     res.status(201).json({ id: courseId, code, title, credit_hours: ch });
