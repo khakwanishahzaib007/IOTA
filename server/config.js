@@ -31,7 +31,8 @@ export function loadConfig(env = process.env) {
       host: env.SMTP_HOST || '',
       port: Number(env.SMTP_PORT) || 587,
       user: env.SMTP_USER || '',
-      pass: env.SMTP_PASS || '',
+      // Google shows app passwords in groups of four; the spaces aren't part of it.
+      pass: (env.SMTP_PASS || '').replace(/\s+/g, ''),
       from: env.MAIL_FROM || env.SMTP_USER || 'IOTA <no-reply@localhost>',
     },
   };
