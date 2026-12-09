@@ -1,13 +1,14 @@
 :root {
-  --brand: #3340d6;
-  --brand-600: #2a35b8;
-  --brand-50: #eef0ff;
-  --bg: #f5f6fa;
+  --brand: #0f6b4f;
+  --brand-600: #0b5640;
+  --brand-50: #e6f4ee;
+  --accent: #9bd14b;
+  --bg: #f4f7f5;
   --surface: #ffffff;
-  --surface-2: #f0f1f6;
-  --text: #151831;
-  --muted: #5d627a;
-  --border: #e2e4ee;
+  --surface-2: #edf2ef;
+  --text: #13221b;
+  --muted: #56655d;
+  --border: #dde6e0;
   --ok: #12805c;
   --ok-bg: #e5f6ee;
   --warn: #9a5b00;
@@ -25,15 +26,16 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --brand: #7b86ff;
-    --brand-600: #95a0ff;
-    --brand-50: #23264a;
-    --bg: #0f1120;
-    --surface: #171a2e;
-    --surface-2: #1f2340;
+    --brand: #4cc994;
+    --brand-600: #6fd9ab;
+    --brand-50: #13301f;
+    --accent: #9bd14b;
+    --bg: #0c1511;
+    --surface: #14201a;
+    --surface-2: #1b2a22;
     --text: #e8eaf6;
     --muted: #a0a5c0;
-    --border: #2b2f4d;
+    --border: #26382e;
     --ok: #4cd4a0;
     --ok-bg: #123a2c;
     --warn: #f2b65a;
@@ -93,7 +95,7 @@ em { font-style: normal; color: var(--muted); font-weight: 400; }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
 .btn-primary:hover { background: var(--brand-600); }
-@media (prefers-color-scheme: dark) { .btn-primary { color: #0f1120; } }
+@media (prefers-color-scheme: dark) { .btn-primary { color: #0c1511; } }
 .btn-ghost { background: transparent; }
 .btn-ghost:hover { background: var(--surface-2); }
 .btn-success { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
@@ -131,7 +133,7 @@ textarea { resize: vertical; }
 .inline-form { display: flex; gap: .75rem; align-items: flex-end; margin: 1.25rem 0; }
 
 /* ── Top bar ─────────────────────────────────────────────────────────── */
-.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.topbar { border-top: 3px solid var(--accent); position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .topbar-inner { max-width: 1120px; margin: 0 auto; padding: .6rem 1.25rem; display: flex; align-items: center; gap: 1.5rem; }
 .brand { display: inline-flex; align-items: center; gap: .55rem; font-weight: 800; font-size: 1.15rem; color: var(--text); letter-spacing: .02em; }
 .brand:hover { text-decoration: none; }
@@ -231,7 +233,7 @@ textarea { resize: vertical; }
 .tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--border); margin-bottom: 1rem; overflow-x: auto; }
 .tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: .65rem .9rem; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
 .tab:hover { color: var(--text); }
-.tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+.tab.active { color: var(--brand); border-bottom-color: var(--accent); }
 .tab .count { font-size: .75rem; background: var(--surface-2); padding: .05rem .45rem; border-radius: 99px; margin-left: .25rem; }
 .tab.active .count { background: var(--brand-50); }
 .filters { display: flex; gap: .5rem; margin-bottom: 1rem; }
