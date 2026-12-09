@@ -1,4 +1,4 @@
-import { $, $$, api, html, icon, mount } from '../lib.js';
+import { $, $$, api, html, icon, mount, plural } from '../lib.js';
 import { state } from '../app.js';
 
 export function courseCard(c) {
@@ -33,7 +33,7 @@ export async function dashboardView(el) {
         <div>
           <p class="eyebrow">${u.stream_name}${u.campus ? ` · FAST ${u.campus}` : ''}</p>
           <h1>Hi${u.name ? ', ' + u.name.split(' ')[0] : ''} 👋</h1>
-          <p class="muted">${courses.length} courses on your list · ${totals.papers} past papers · ${totals.notes} notes · ${totals.lectures} lectures</p>
+          <p class="muted">${plural(courses.length, 'course')} on your list · ${plural(totals.papers, 'past paper')} · ${plural(totals.notes, 'note')} · ${plural(totals.lectures, 'lecture')}</p>
         </div>
         <div class="hero-actions">
           <a class="btn btn-ghost" href="#/onboarding">Edit my courses</a>
