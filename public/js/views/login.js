@@ -43,7 +43,7 @@ export async function loginView(el) {
             <button class="link-btn back" id="change-email">${icon('arrowLeft')} Use a different email</button>
             <h2>Check your inbox</h2>
             <p class="muted">We sent a 6-digit code to <strong>${s.email}</strong>. It expires in 10 minutes.</p>
-            ${s.devCode ? html`<p class="notice">Development mode: your code is <strong>${s.devCode}</strong></p>` : ''}
+            ${s.devCode ? html`<p class="notice">Test mode (no email was sent): your code is <strong>${s.devCode}</strong></p>` : ''}
             <form id="code-form" class="stack" novalidate>
               <label class="field">
                 <span>Verification code</span>
