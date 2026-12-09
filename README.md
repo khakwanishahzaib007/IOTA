@@ -39,18 +39,15 @@ Note: Gmail caps daily sending; for many users, use a transactional provider wit
 
 ## Deploying
 
-Any host that runs Node and keeps a persistent disk works (a VPS, Railway or Render with a volume, Fly.io with a volume):
+The repo includes a `Dockerfile`, so any host that builds Docker images and offers a persistent volume works (Railway, Render, Fly.io, a VPS).
 
-```bash
-NODE_ENV=production
-OTP_SECRET=$(openssl rand -hex 32)
-SMTP_HOST=...   # required in production
-TRUST_PROXY=true   # behind a reverse proxy / platform load balancer
-DATA_DIR=/data     # the persistent volume: holds iota.db and uploads/
-npm start
-```
+**Railway (step by step):**
+1. Sign in at railway.com with GitHub → **New Project → Deploy from GitHub repo** → pick this repo (and the branch).
+2. On the service: **Attach volume** with mount path `/data` (holds the database and uploads).
+3. **Variables:** `NODE_ENV=production`, `TRUST_PROXY=true`, `OTP_SECRET` (a long random string), `ADMIN_EMAILS`, and the `SMTP_*` / `MAIL_FROM` settings. Railway sets `PORT` itself.
+4. **Settings → Networking → Generate Domain**, then set `APP_URL` to that address.
 
-Serve it over HTTPS (session cookies are `Secure` in production). Back up `DATA_DIR`.
+The app refuses to start in production without `OTP_SECRET` and `SMTP_HOST`. Serve it over HTTPS (Railway does this for you; session cookies are `Secure` in production). Back up the volume.
 
 ## Editing the course catalog
 
