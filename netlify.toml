@@ -1,0 +1,8 @@
+# Netlify: public/ is served by the CDN, /api/* by netlify/server/index.mjs
+# (Express on Netlify Server), with data in Netlify Database and uploads in Netlify Blobs.
+[build]
+  publish = "public"
+  command = "echo 'No build step needed'"
+
+[build.environment]
+  NODE_VERSION = "24"

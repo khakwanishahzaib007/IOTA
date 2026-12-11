@@ -1,0 +1,4 @@
+.demo-bar { display: flex; align-items: center; justify-content: center; gap: .75rem 1rem; flex-wrap: wrap; padding: .55rem 1rem; background: var(--warn-bg); color: var(--warn); font-size: .85rem; text-align: center; }
+.demo-reset { font: inherit; font-weight: 700; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 8px; padding: .3rem .7rem; cursor: pointer; min-height: 32px; }
+.demo-file { display: flex; gap: .9rem; align-items: center; padding: 1rem; background: var(--surface-2); border-radius: 12px; margin-bottom: 1rem; overflow-wrap: anywhere; }
+.demo-file .icon { width: 2rem; height: 2rem; color: var(--brand); }
