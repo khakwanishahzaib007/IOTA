@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arena Park seat picker</title>
+<meta name="claude:search" content="An interactive 3D football stadium built in code where you pick a stand, a block, a row and a seat. Hover a block to see its price and free seats, click to fly down to it, pick a seat and get a ticket showing the view from that seat, with an upgrade to a VIP skybox. Red and blue seats, glass skyboxes, a white membrane roof and a green park, in warm late-afternoon light. Similar to a stadium seat map or ticketing seat selector.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07090d;--ink:#f3f5f8;--mute:#a3abb9;--blue:#2f8cff;--org:#ff7a00;--panel:rgba(9,12,18,.84);--line:rgba(255,255,255,.14)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Montserrat,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#app{position:relative;height:100%}
+#stage{position:absolute;inset:0;background:linear-gradient(#6fa3d8,#f1d9b9)}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(rgba(7,9,13,.88),rgba(7,9,13,0));pointer-events:none}
+header>*{pointer-events:auto}
+.brand{font-weight:800;font-size:20px;line-height:1.05;margin:0}
+.brand small{display:block;font-weight:600;font-size:13px;color:var(--mute)}
+#crumbs{display:flex;flex-wrap:wrap;gap:2px;align-items:center;flex:1 1 auto}
+body.tix #stands,body.tix #hint{display:none}
+#crumbs button{background:none;border:0;padding:6px 8px;min-height:36px;border-radius:8px;font-weight:600;font-size:14px;color:var(--mute)}
+#crumbs button:last-child{color:var(--ink)}
+#crumbs span{color:var(--mute);font-size:13px}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:14px}
+.btn.primary{background:var(--blue);border-color:var(--blue)}
+.btn[hidden]{display:none}
+#hint{position:absolute;left:50%;top:76px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;white-space:nowrap;max-width:calc(100% - 32px);overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#stands{position:absolute;left:16px;bottom:16px;width:min(360px,calc(100% - 32px));max-height:min(58%,520px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:4px 14px 12px;backdrop-filter:blur(6px)}
+#stands summary{font-weight:800;font-size:17px;padding:10px 0;list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:8px;min-height:44px;align-items:center}
+#stands summary::after{content:"Hide";font-size:13px;font-weight:600;color:var(--mute)}
+#stands:not([open]) summary::after{content:"Show"}
+#stands h3{font-size:13px;color:var(--mute);margin:10px 0 4px;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:8px 4px;min-height:44px;border-radius:6px}
+.row:hover{background:rgba(255,255,255,.06)}
+.row b{font-weight:700;font-size:15px}
+.row em{font-style:normal;color:var(--org);font-weight:800;font-size:15px;text-align:right}
+.row small{color:var(--mute);font-size:13px;grid-column:1/-1}
+.row.out em{color:var(--mute)}
+.opt{display:flex;gap:10px;align-items:center;font-size:14px;margin-top:10px;min-height:44px}
+.opt input{width:20px;height:20px;accent-color:var(--org)}
+.note{font-size:13px;color:var(--mute);margin:6px 0 0}
+#tip{position:fixed;left:0;top:0;pointer-events:none;background:#f6f5f1;color:#14161a;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.3;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .12s;max-width:240px}
+#tip p{margin:0;font-size:13px;color:#5b6170}
+#tip strong{display:block;font-size:17px;font-weight:800}
+#tip span{color:var(--org);font-weight:800}
+#tip .x{color:#6b7280}
+#ticket{position:absolute;right:16px;bottom:16px;width:min(600px,calc(100% - 32px))}
+#ticket[hidden]{display:none}
+.tk{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 100px;background:#f6f5f1;color:#14161a;border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.view{position:relative;min-height:210px;background:#1b1f27}
+.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tag{position:absolute;left:10px;top:10px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;padding:4px 10px 4px 22px;border-radius:999px}
+.tag::before{content:"";position:absolute;left:9px;top:50%;width:7px;height:7px;margin-top:-3.5px;border-radius:50%;background:var(--org)}
+.info{padding:16px 14px 14px 16px;display:flex;flex-direction:column}
+.lbl{font-size:13px;color:#5b6170;margin:0;font-weight:600}
+.info h2{font-size:28px;margin:2px 0 10px;line-height:1.05;font-weight:800}
+.info dl{display:flex;gap:16px;margin:0 0 14px}
+.info dt{font-size:13px;color:#5b6170;font-weight:600}
+.info dd{margin:0;font-size:30px;font-weight:800;line-height:1}
+.up{margin-top:auto;background:var(--org);color:#fff;border:0;border-radius:999px;min-height:44px;padding:0 16px;font-weight:800;font-size:14px}
+.keep{background:none;border:0;min-height:40px;font-weight:600;font-size:14px;color:#14161a;text-decoration:underline;text-underline-offset:3px}
+.held{margin:6px 0 0;font-size:13px;color:#1a7f37;font-weight:700}
+.stub{border-left:2px dashed #cbc7bd;padding:16px 10px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center}
+.stub span{font-size:13px;color:#5b6170;font-weight:600}
+.bar{width:46px;flex:1;min-height:70px;margin:10px 0;background:repeating-linear-gradient(#14161a 0 2px,transparent 2px 4px,#14161a 4px 5px,transparent 5px 8px,#14161a 8px 11px,transparent 11px 13px,#14161a 13px 14px,transparent 14px 17px)}
+.price{font-size:24px;font-weight:800;color:var(--org);line-height:1}
+.close{position:absolute;right:8px;top:8px;width:36px;height:36px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:20px;line-height:1;z-index:2}
+#load{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#07090d;transition:opacity .5s;padding:16px}
+#load h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 8px;font-weight:800}
+#load p{color:var(--mute);margin:0}
+#load.done{opacity:0;pointer-events:none}
+@media(max-width:700px){
+ .tk{grid-template-columns:minmax(0,1fr) 86px}.view{grid-column:1/-1;min-height:140px}
+ .info h2{font-size:24px}.info dd{font-size:26px}
+ #hint{top:auto;bottom:84px}
+ body.tix #stands{display:none}
+ #stands{max-height:46%}
+ .brand small{display:none}
+ #crumbs{order:3;flex-basis:100%}
+ #crumbs button{min-height:32px;padding:4px 6px;font-size:13px}
+ header{gap:4px 10px}
+ .brand{flex:1}
+}
+@media(prefers-reduced-motion:reduce){#tip,#load{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="stage"></div>
+ <header>
+  <p class="brand">Arena Park<small>Pick your seat, see your view</small></p>
+  <nav id="crumbs" aria-label="Where you are"></nav>
+  <button class="btn" id="back" hidden>Back</button>
+  <button class="btn primary" id="tour">Play the tour</button>
+ </header>
+ <div id="hint">Hover a block to see its price, click to fly in</div>
+ <details id="stands" open>
+  <summary>Pick a stand</summary>
+  <div id="list"></div>
+  <label class="opt"><input type="checkbox" id="showSold"> Show sold seats in grey</label>
+  <p class="note" id="count">Sample prices and availability. No booking is made.</p>
+ </details>
+ <div id="ticket" hidden>
+  <div class="tk">
+   <button class="close" id="tkClose" aria-label="Close ticket">×</button>
+   <div class="view"><img id="tkImg" alt="View from the chosen seat"><span class="tag" id="tkTag">Your view</span></div>
+   <div class="info">
+    <p class="lbl" id="tkStand"></p>
+    <h2 id="tkTitle"></h2>
+    <dl>
+     <div><dt id="tkL1">Row</dt><dd id="tkV1"></dd></div>
+     <div><dt id="tkL2">Seat</dt><dd id="tkV2"></dd></div>
+     <div><dt id="tkL3">Gate</dt><dd id="tkV3"></dd></div>
+    </dl>
+    <button class="up" id="tkUp"></button>
+    <button class="keep" id="tkKeep">Keep my seat</button>
+    <p class="held" id="tkHeld" hidden>Held for you. This is a demo, so no booking is made.</p>
+   </div>
+   <div class="stub"><span>AED</span><div class="bar"></div><b class="price" id="tkPrice"></b></div>
+  </div>
+ </div>
+ <div id="tip" role="status" aria-live="polite"></div>
+ <div id="load"><h1>Arena Park</h1><p id="loadMsg">Loading the 3D engine…</p></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+if (!window.THREE || !THREE.OrbitControls) { $('#loadMsg').textContent = 'The 3D engine could not load. Check your connection and reload.'; throw new Error('three missing'); }
+THREE.ColorManagement.legacyMode = false;
+const TAU = Math.PI * 2, V3 = THREE.Vector3;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let sd = 20261212;
+const rnd = () => { sd = sd + 0x6D2B79F5 | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const fmt = n => n.toLocaleString('en-US');
+
+/* ---------- shape: a squared ellipse (superellipse) offset outward ---------- */
+const A = 66, B = 44, E = 0.6;
+const P = (th, o) => { const c = Math.cos(th), s = Math.sin(th); return [(A + o) * Math.sign(c) * Math.abs(c) ** E, (B + o) * Math.sign(s) * Math.abs(s) ** E]; };
+function inward(th, o) {
+  const [a, b] = P(th - 1e-3, o), [c, d] = P(th + 1e-3, o), [x, z] = P(th, o);
+  let nx = d - b, nz = -(c - a); if (nx * x + nz * z > 0) { nx = -nx; nz = -nz; }
+  const l = Math.hypot(nx, nz); return [nx / l, nz / l];
+}
+function arcTable(o, N = 2048) {
+  const t = new Float64Array(N + 1); let [px, pz] = P(0, o);
+  for (let i = 1; i <= N; i++) { const [x, z] = P(i / N * TAU, o); t[i] = t[i - 1] + Math.hypot(x - px, z - pz); px = x; pz = z; }
+  return t;
+}
+function thAt(t, s) {
+  const N = t.length - 1; let lo = 0, hi = N;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= s) lo = m; else hi = m; }
+  return (lo + (s - t[lo]) / ((t[hi] - t[lo]) || 1)) / N * TAU;
+}
+/* Sweep a 2D profile [[offset,y],...] around the bowl; each profile segment is its own strip (sharp edges). */
+function sweep(profile, th0, th1, segs) {
+  const pos = [], uv = [], idx = []; let vi = 0, vacc = 0;
+  for (let p = 0; p < profile.length - 1; p++) {
+    const [o0, y0] = profile[p], [o1, y1] = profile[p + 1], len = Math.hypot(o1 - o0, y1 - y0);
+    for (let i = 0; i <= segs; i++) {
+      const th = th0 + (th1 - th0) * i / segs, [xa, za] = P(th, o0), [xb, zb] = P(th, o1);
+      pos.push(xa, y0, za, xb, y1, zb); uv.push(th / TAU, vacc, th / TAU, vacc + len);
+      if (i < segs) { const a = vi + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    vi += (segs + 1) * 2; vacc += len;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function canvasTex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+  return t;
+}
+
+/* ---------- renderer, scene, light ---------- */
+const stage = $('#stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const aniso = renderer.capabilities.getMaxAnisotropy();
+const scene = new THREE.Scene();
+scene.background = canvasTex(8, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5f97d3'); gr.addColorStop(.6, '#a9c6e2'); gr.addColorStop(1, '#f3dcbc'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+scene.fog = new THREE.Fog(0xe8d9c4, 520, 1700);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.2, 4000);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = false;
+scene.add(new THREE.HemisphereLight(0xd2e4ff, 0x4d5f34, 0.8));
+const sun = new THREE.DirectionalLight(0xffd3a3, 2.5);
+sun.position.set(-250, 170, 150); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -165, right: 165, top: 165, bottom: -165, near: 40, far: 800 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.35;
+scene.add(sun);
+
+/* ---------- tiers ---------- */
+const T = [{ rows: 16, rise: .42, d: .85 }, { rows: 14, rise: .56, d: .85 }, { rows: 12, rise: .72, d: .85 }];
+T.forEach((t, i) => {
+  if (!i) { t.o0 = 4; t.yb = 1.3; }
+  else { const p = T[i - 1]; t.o0 = p.o1 + (i === 1 ? 3.2 : 1.6); t.yb = p.yt + (i === 1 ? 5.4 : 3.4); }
+  t.o1 = t.o0 + t.rows * t.d; t.y = r => t.yb + r * t.rise; t.yt = t.y(t.rows - 1);
+});
+const [T1, T2, T3] = T;
+const yF = T1.yt, yC = T2.yb - 1.3, yTop = T3.yt + 2.6, fo = T3.o1 + 0.8, yR = T3.yt + 10;
+const TIER = ['Lower tier', 'Middle tier', 'Upper tier'];
+
+const mat = (o) => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide, roughness: .9 }, o));
+const concrete = mat({ color: 0xcfcac1 }), steps = mat({ color: 0xd9d4ca });
+const add = (g, m, cast = true, recv = true) => { const o = new THREE.Mesh(g, m); o.castShadow = cast; o.receiveShadow = recv; scene.add(o); return o; };
+
+/* ---------- ground, park, pitch ---------- */
+const grassTex = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#5a8240'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = rnd() < .5 ? 'rgba(40,70,25,.18)' : 'rgba(150,180,90,.14)'; g.fillRect(rnd() * w, rnd() * h, 2, 2); } }, [180, 180]);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 }));
+ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; ground.receiveShadow = true; scene.add(ground);
+add(sweep([[fo, 0.02], [fo + 16, 0.02]], 0, TAU, 256), mat({ color: 0xd8d2c6 }), false);           // plaza
+add(sweep([[fo + 36, 0.03], [fo + 43, 0.03]], 0, TAU, 256), mat({ color: 0x5b5e63 }), false);      // ring road
+add(sweep([[fo + 39.3, 0.05], [fo + 39.7, 0.05]], 0, TAU, 256), mat({ color: 0xf2efe6 }), false);  // road line
+for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {                                        // footpaths
+  const [x0, z0] = P(a, fo + 16), [x1, z1] = P(a, fo + 36), len = Math.hypot(x1 - x0, z1 - z0);
+  const m = add(new THREE.BoxGeometry(6, .06, len), mat({ color: 0xd8d2c6 }), false);
+  m.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+}
+// apron inside the bowl, then the pitch with stripes and markings
+add(sweep([[-(B - 2), -0.02], [T1.o0, -0.02]], 0, TAU, 256), mat({ color: 0x2f6c2c }), false);
+const pitchTex = canvasTex(1150, 780, (g) => {
+  for (let i = 0; i < 22; i++) { g.fillStyle = i % 2 ? '#3a8a37' : '#327b30'; g.fillRect(i * 1150 / 22, 0, 1150 / 22 + 1, 780); }
+  g.strokeStyle = '#f4f6f0'; g.lineWidth = 2.4; g.fillStyle = '#f4f6f0';
+  const X = m => 50 + m * 10, Y = m => 50 + m * 10;
+  g.strokeRect(X(0), Y(0), 1050, 680); g.beginPath(); g.moveTo(X(52.5), Y(0)); g.lineTo(X(52.5), Y(68)); g.stroke();
+  g.beginPath(); g.arc(X(52.5), Y(34), 91.5, 0, TAU); g.stroke();
+  g.beginPath(); g.arc(X(52.5), Y(34), 4, 0, TAU); g.fill();
+  for (const s of [0, 1]) {
+    const x = s ? X(105) : X(0), d = s ? -1 : 1;
+    g.strokeRect(Math.min(x, x + d * 165), Y(34 - 20.16), 165, 403.2);
+    g.strokeRect(Math.min(x, x + d * 55), Y(34 - 9.16), 55, 183.2);
+    g.beginPath(); g.arc(x + d * 110, Y(34), 4, 0, TAU); g.fill();
+    g.beginPath(); g.arc(x + d * 110, Y(34), 91.5, s ? Math.PI - .93 : -.93, s ? Math.PI + .93 : .93); g.stroke();
+    for (const yy of [Y(0), Y(68)]) { g.beginPath(); g.arc(x, yy, 10, 0, TAU); g.stroke(); }
+  }
+});
+pitchTex.anisotropy = aniso;
+const pitch = new THREE.Mesh(new THREE.PlaneGeometry(115, 78), new THREE.MeshStandardMaterial({ map: pitchTex, roughness: .95 }));
+pitch.rotation.x = -Math.PI / 2; pitch.receiveShadow = true; scene.add(pitch);
+const white = mat({ color: 0xffffff, roughness: .5 });
+for (const s of [-1, 1]) {
+  for (const z of [-3.66, 3.66]) { const p = add(new THREE.BoxGeometry(.14, 2.44, .14), white); p.position.set(s * 52.5, 1.22, z); }
+  const bar = add(new THREE.BoxGeometry(.14, .14, 7.46), white); bar.position.set(s * 52.5, 2.44, 0);
+  const net = add(new THREE.PlaneGeometry(7.32, 2.44), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .35, side: THREE.DoubleSide }), false, false);
+  net.position.set(s * 54.3, 1.22, 0); net.rotation.y = Math.PI / 2;
+}
+
+/* ---------- bowl structure ---------- */
+add(sweep([[T1.o0, 0], [T1.o0, T1.yb]], 0, TAU, 256), concrete);
+add(sweep([[T1.o1, T1.yt], [T2.o0, T1.yt]], 0, TAU, 256), concrete);
+add(sweep([[T2.o1, T2.yt], [T3.o0, T2.yt], [T3.o0, T3.yb]], 0, TAU, 256), concrete);
+add(sweep([[T3.o1, T3.yt], [T3.o1, yTop], [fo, yTop]], 0, TAU, 256), concrete);
+const facadeTex = canvasTex(256, 128, (g, w, h) => {
+  g.fillStyle = '#ece9e3'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#3a4048'; for (let i = 0; i < 8; i++) g.fillRect(i * 32 + 12, 0, 12, h);
+  g.fillStyle = '#d4d0c8'; for (let j = 0; j < 4; j++) g.fillRect(0, j * 32, w, 4);
+}, [150, 1 / yTop]);
+add(sweep([[fo, yTop], [fo, 0]], 0, TAU, 256), mat({ map: facadeTex, roughness: .7 }));
+const ledTex = canvasTex(1024, 64, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#0c2c6b'); gr.addColorStop(.5, '#1749b5'); gr.addColorStop(1, '#0c2c6b');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = '800 40px Montserrat, sans-serif'; g.textBaseline = 'middle';
+  g.fillText('ARENA PARK', 40, 34); g.fillStyle = '#ff7a00'; g.fillText('●', 360, 34); g.fillStyle = '#ffffff'; g.fillText('PICK YOUR SEAT', 420, 34);
+}, [16, 1 / (T2.yb - yC)]);
+add(sweep([[T2.o0, yC], [T2.o0, T2.yb]], 0, TAU, 256), new THREE.MeshStandardMaterial({ map: ledTex, emissive: 0xffffff, emissiveMap: ledTex, emissiveIntensity: .55, side: THREE.DoubleSide }), false);
+
+/* roof: translucent membrane, compression ring, columns, screens */
+const roofLen = Math.hypot(fo + 1.5 - (T3.o0 + 3), 2.5);
+const roofTex = canvasTex(64, 64, (g, w, h) => { g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9ccd0'; g.fillRect(0, 0, 3, h); }, [128, 1 / roofLen]);
+const roof = add(sweep([[fo + 1.5, yR + 2.5], [T3.o0 + 3, yR]], 0, TAU, 256), mat({ map: roofTex, roughness: .55, transparent: true, opacity: .9 }));
+const ring = (o, y, r) => add(sweep([[o - r, y - r], [o + r, y - r], [o + r, y + r], [o - r, y + r], [o - r, y - r]], 0, TAU, 256), white);
+ring(T3.o0 + 3, yR - .5, .55); ring(fo + 1.5, yR + 2.2, .5);
+{ const tab = arcTable(fo + 1.5), L = tab[tab.length - 1];
+  for (let i = 0; i < 56; i++) { const th = thAt(tab, i * L / 56), [x, z] = P(th, fo + 1.5);
+    const c = add(new THREE.CylinderGeometry(.45, .6, yR + 2.4, 10), white); c.position.set(x, (yR + 2.4) / 2, z);
+    const [x2, z2] = P(th, T3.o0 + 3), rib = add(new THREE.BoxGeometry(.35, .35, Math.hypot(x2 - x, z2 - z)), white);
+    rib.position.set((x + x2) / 2, yR + 1.1, (z + z2) / 2); rib.lookAt(x2, yR - .3, z2);
+  } }
+const screenTex = canvasTex(512, 192, (g, w, h) => {
+  g.fillStyle = '#0b0f17'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.font = '800 64px Montserrat, sans-serif'; g.textAlign = 'center';
+  g.fillText('ARENA PARK', w / 2, 92); g.fillStyle = '#ff7a00'; g.font = '700 36px Montserrat, sans-serif'; g.fillText('Welcome', w / 2, 150);
+});
+for (const th of [0, Math.PI]) {
+  const [x, z] = P(th, T3.o0 + 1), [nx, nz] = inward(th, T3.o0);
+  const box = add(new THREE.BoxGeometry(18, 6.6, 1), mat({ color: 0x1a1d22 }));
+  box.position.set(x, yR - 4.5, z); box.rotation.y = Math.atan2(nx, nz);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(17, 6), new THREE.MeshBasicMaterial({ map: screenTex }));
+  face.position.set(0, 0, .52); box.add(face);
+}
+
+/* ---------- blocks and seats ---------- */
+const STANDS = ['North', 'South', 'East', 'West'];
+const standOf = (x, z) => { const a = (Math.atan2(z, x) * 180 / Math.PI + 360) % 360; return a < 45 || a >= 315 ? 'East' : a < 135 ? 'South' : a < 225 ? 'West' : 'North'; };
+const NB = 32, blocks = [];
+const S = { x: [], y: [], z: [], rot: [], row: [], num: [], blk: [], sold: [] };
+// pick the numbering so that block x32 sits in the North stand, left of the halfway line
+let k0 = 0;
+{ const t = T2, tab = arcTable(t.o0 + t.rows * t.d / 2), L = tab[tab.length - 1]; let best = 1e9;
+  for (let k = 0; k < NB; k++) { const [x, z] = P(thAt(tab, (k + .5) * L / NB), t.o0); const a = (Math.atan2(z, x) * 180 / Math.PI + 360) % 360; if (Math.abs(a - 255) < best) { best = Math.abs(a - 255); k0 = (k + 1) % NB; } } }
+const soldOut = new Set([7, 40, 77]);
+const pickMeshes = [];
+T.forEach((t, ti) => {
+  const tab = arcTable(t.o0 + t.rows * t.d / 2), L = tab[tab.length - 1];
+  const bth = Array.from({ length: NB + 1 }, (_, k) => k === NB ? TAU : thAt(tab, k * L / NB));
+  const prof = [[t.o0, t.yb]];
+  for (let r = 0; r < t.rows; r++) { prof.push([t.o0 + (r + 1) * t.d, t.y(r)]); if (r < t.rows - 1) prof.push([t.o0 + (r + 1) * t.d, t.y(r + 1)]); }
+  for (let k = 0; k < NB; k++) {
+    const bi = blocks.length, tha = bth[k], thb = bth[k + 1], thc = (tha + thb) / 2;
+    const [cx, cz] = P(thc, t.o0 + t.rows * t.d / 2), [nx, nz] = inward(thc, t.o0);
+    const stand = standOf(cx, cz), long = stand === 'North' || stand === 'South';
+    const price = Math.round([950, 1250, 650][ti] * (long ? 1 : .8) / 50) * 50;
+    const demand = soldOut.has(bi) ? 1 : [.32, .5, .22][ti] + (long ? .12 : 0) + (rnd() - .5) * .3;
+    const b = { i: bi, tier: ti, id: (ti + 1) * 100 + ((k - k0 + NB) % NB) + 1, stand, price, s: S.x.length, free: 0, seats: 0,
+      c: new V3(cx, t.y(t.rows >> 1), cz), n: [nx, nz], th: thc };
+    const mesh = add(sweep(prof, tha, thb, 8), steps, true, true); mesh.userData.b = bi; pickMeshes.push(mesh);
+    for (let r = 0; r < t.rows; r++) {
+      const o = t.o0 + r * t.d + .5, M = 48, cum = [0], ths = [];
+      let [px, pz] = P(tha, o);
+      for (let j = 0; j <= M; j++) { const th = tha + (thb - tha) * j / M; ths.push(th); const [x, z] = P(th, o); if (j) cum.push(cum[j - 1] + Math.hypot(x - px, z - pz)); px = x; pz = z; }
+      const len = cum[M], aisle = 1.3, sp = .56, n = Math.floor((len - aisle) / sp);
+      let prevSold = false;
+      for (let j = 0; j < n; j++) {
+        const s = aisle / 2 + (len - aisle - n * sp) / 2 + sp / 2 + j * sp;
+        let q = 1; while (q < M && cum[q] < s) q++;
+        const th = ths[q - 1] + (ths[q] - ths[q - 1]) * (s - cum[q - 1]) / ((cum[q] - cum[q - 1]) || 1);
+        const [x, z] = P(th, o), [ix, iz] = inward(th, o);
+        const sold = rnd() < (prevSold ? Math.min(1, demand + .3) : demand); prevSold = sold;
+        S.x.push(x); S.y.push(t.y(r)); S.z.push(z); S.rot.push(Math.atan2(ix, iz)); S.row.push(r + 1); S.num.push(j + 1); S.blk.push(bi); S.sold.push(sold ? 1 : 0);
+        b.seats++; if (!sold) b.free++;
+      }
+    }
+    b.e = S.x.length; blocks.push(b);
+  }
+});
+const N = S.x.length;
+function seatGeo() {
+  const a = new THREE.BoxGeometry(.46, .1, .42).toNonIndexed(); a.translate(0, .32, .04);
+  const b = new THREE.BoxGeometry(.46, .44, .08).toNonIndexed(); b.translate(0, .56, -.17);
+  const g = new THREE.BufferGeometry();
+  for (const k of ['position', 'normal']) { const x = a.attributes[k].array, y = b.attributes[k].array, z = new Float32Array(x.length + y.length); z.set(x); z.set(y, x.length); g.setAttribute(k, new THREE.BufferAttribute(z, 3)); }
+  return g;
+}
+const seats = new THREE.InstancedMesh(seatGeo(), new THREE.MeshStandardMaterial({ roughness: .32, metalness: .05 }), N);
+seats.receiveShadow = true;
+{ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new V3(1, 1, 1), up = new V3(0, 1, 0), p = new V3();
+  for (let i = 0; i < N; i++) { q.setFromAxisAngle(up, S.rot[i]); m4.compose(p.set(S.x[i], S.y[i], S.z[i]), q, one); seats.setMatrixAt(i, m4); } }
+seats.setColorAt(0, new THREE.Color());
+scene.add(seats);
+const ic = seats.instanceColor.array, base = new Float32Array(N * 3);
+const lin = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const RED = lin(0xb0121c), BLUE = lin(0x1d3fae), GREY = lin(0x8a8d93), ORG = lin(0xff7a00);
+for (let i = 0; i < N; i++) { const c = rnd() < .11 ? BLUE : RED, j = .9 + rnd() * .2; base[i * 3] = c[0] * j; base[i * 3 + 1] = c[1] * j; base[i * 3 + 2] = c[2] * j; }
+
+/* ---------- skyboxes on the middle-tier front ---------- */
+const NS = 24, suites = [];
+const glass = new THREE.MeshPhysicalMaterial({ color: 0x9cc3d6, roughness: .06, metalness: .1, transparent: true, opacity: .42, emissive: 0x3a2410, side: THREE.DoubleSide });
+const glassHot = glass.clone(); glassHot.emissive.set(0xff7a00); glassHot.opacity = .7;
+const glassClear = glass.clone(); glassClear.opacity = .06; glassClear.emissive.set(0x000000);
+const glassSold = glass.clone(); glassSold.color.set(0x545a62); glassSold.emissive.set(0x000000); glassSold.opacity = .75;
+{ const tab = arcTable(T2.o0), L = tab[tab.length - 1];
+  for (let i = 0; i < NS; i++) {
+    const tha = thAt(tab, i * L / NS + .35), thb = thAt(tab, (i + 1) * L / NS - .35), thn = thAt(tab, (i + 1) * L / NS + .35);
+    const thc = (tha + thb) / 2, [x, z] = P(thc, T2.o0), [nx, nz] = inward(thc, T2.o0), stand = standOf(x, z);
+    const pane = add(sweep([[T2.o0 - .05, yF], [T2.o0 - .05, yC]], tha, thb, 6), glass, false, false);
+    add(sweep([[T2.o0, yF], [T2.o0, yC]], thb, i === NS - 1 ? thAt(tab, .35) + TAU : thn, 1), concrete);
+    const [ax, az] = P(tha, T2.o0), [bx, bz] = P(thb, T2.o0);
+    const s = { i, id: i + 1, stand, sold: [3, 5, 10, 11, 16, 20, 23].includes(i + 1), price: stand === 'North' || stand === 'South' ? 3750 : 2950, pane, c: new V3(x, yF, z), n: [nx, nz], w: Math.hypot(bx - ax, bz - az) };
+    if (s.sold) pane.material = glassSold;
+    pane.userData.s = i; pickMeshes.push(pane); suites.push(s);
+  } }
+/* one furnished suite interior, moved into the box you pick */
+const suite = new THREE.Group(); suite.visible = false; scene.add(suite);
+const suiteLight = new THREE.PointLight(0xffd9a8, 0, 14, 2); suite.add(suiteLight); suiteLight.position.set(0, 3.4, -3);
+function furnish(w) {
+  while (suite.children.length > 1) suite.remove(suite.children[1]);
+  const H = yC - yF + .1, D = 6.5, put = (g, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = ry; o.receiveShadow = true; suite.add(o); return o; };
+  const floor = put(new THREE.PlaneGeometry(w, D), mat({ color: 0x4a3a2c, roughness: .6 }), 0, .01, -D / 2); floor.rotation.x = -Math.PI / 2;
+  const ceil = put(new THREE.PlaneGeometry(w, D), mat({ color: 0xe9e6df }), 0, H, -D / 2); ceil.rotation.x = Math.PI / 2;
+  put(new THREE.PlaneGeometry(w, H), mat({ color: 0x2a2d33 }), 0, H / 2, -D);
+  for (const s of [-1, 1]) put(new THREE.PlaneGeometry(D, H), mat({ color: 0x3a3d44 }), s * w / 2, H / 2, -D / 2, Math.PI / 2);
+  const strip = put(new THREE.PlaneGeometry(w * .8, .25), new THREE.MeshBasicMaterial({ color: 0xfff1d6 }), 0, H - .02, -2.5); strip.rotation.x = Math.PI / 2;
+  const leather = mat({ color: 0x18191d, roughness: .45 });
+  for (let r = 0; r < 2; r++) for (let j = 0; j < 4; j++) {
+    const g = new THREE.Group(); g.position.set((j - 1.5) * 1.15, r * .35, -1.3 - r * 1.5); suite.add(g);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(.8, .45, .75), leather); seat.position.y = .45 + .22; g.add(seat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(.8, .5, .16), leather); back.position.set(0, .92, -.32); g.add(back);
+    if (r) { const st = new THREE.Mesh(new THREE.BoxGeometry(1.1, .35, 1.4), mat({ color: 0x3b2e23 })); st.position.y = -.17; g.add(st); }
+  }
+  put(new THREE.BoxGeometry(w * .6, 1, .7), mat({ color: 0xd9cdb8, roughness: .5 }), 0, .5, -D + .5);
+  put(new THREE.BoxGeometry(w, .9, .12), mat({ color: 0x23262c }), 0, .45, -.1);
+}
+
+/* ---------- trees ---------- */
+{ const n = 1300, trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.22, .32, 2.6, 6), mat({ color: 0x5b4532 }), n),
+    crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2.3, 1), new THREE.MeshStandardMaterial({ roughness: .9, flatShading: true }), n);
+  trunk.castShadow = crown.castShadow = true; crown.receiveShadow = true;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const th = rnd() * TAU, o = i < 420 ? fo + 19 + rnd() * 14 : fo + 48 + rnd() ** 1.6 * 260, [x, z] = P(th, o), s = .7 + rnd() * .8;
+    const px = x + (rnd() - .5) * 3, pz = z + (rnd() - .5) * 3;
+    m4.compose(new V3(px, 1.3 * s, pz), q, new V3(s, s, s)); trunk.setMatrixAt(i, m4);
+    m4.compose(new V3(px, (2.6 + 1.6) * s, pz), q.setFromAxisAngle(new V3(0, 1, 0), rnd() * TAU), new V3(s, s * (.9 + rnd() * .4), s)); crown.setMatrixAt(i, m4);
+    c.setHSL(.24 + rnd() * .08, .45 + rnd() * .2, .24 + rnd() * .12); crown.setColorAt(i, c); q.identity();
+  }
+  scene.add(trunk, crown); }
+
+/* ---------- state, colours ---------- */
+const st = { mode: 'overview', block: -1, seat: -1, suite: -1, fromSeat: -1 };
+const hov = { block: -1, seat: -1, suite: -1 };
+let showSold = false;
+function tint(i) {
+  const b = S.blk[i];
+  if (i === st.seat || i === hov.seat) return ORG;
+  if (S.sold[i] && (showSold || b === st.block || b === hov.block)) return GREY;
+  if (b === hov.block && b !== st.block) return ORG;
+  return null;
+}
+function paint(b) {
+  if (b < 0) return; const { s, e } = blocks[b];
+  for (let i = s; i < e; i++) { const c = tint(i), k = i * 3; if (c) { ic[k] = c[0]; ic[k + 1] = c[1]; ic[k + 2] = c[2]; } else { ic[k] = base[k]; ic[k + 1] = base[k + 1]; ic[k + 2] = base[k + 2]; } }
+  seats.instanceColor.needsUpdate = true;
+}
+const paintAll = () => blocks.forEach(b => paint(b.i));
+function paneMat(i) { const s = suites[i]; s.pane.material = s.sold ? glassSold : i === st.suite ? glassClear : i === hov.suite ? glassHot : glass; }
+paintAll();
+
+/* ---------- cameras ---------- */
+const cams = {
+  sky: () => ({ pos: [0, 640, 1], target: [0, 0, 0], fov: 40 }),
+  overview: () => { const D = 250 * Math.max(1, 1.3 / camera.aspect); return { pos: [0, D * .64, D * .77], target: [0, 0, 0], fov: 40 }; },
+  longStand: () => ({ pos: [0, 62, 92], target: [0, 10, -70], fov: 45 }),
+  block: b => { const k = Math.max(1, 1.15 / camera.aspect), c = b.c; return { pos: [c.x + b.n[0] * 40 * k, c.y + 15 * k, c.z + b.n[1] * 40 * k], target: [c.x, c.y - 1, c.z], fov: 45 }; },
+  seat: i => ({ pos: [S.x[i] + Math.sin(S.rot[i]) * .1, S.y[i] + 1.2, S.z[i] + Math.cos(S.rot[i]) * .1], target: [0, 1, 0], fov: 62 }),
+  suite: s => { const [nx, nz] = s.n; return { pos: [s.c.x - nx * 3.9, yF + 2.05, s.c.z - nz * 3.9], target: [0, 0, 0], fov: 62 }; },
+};
+let flight = null;
+function fly(to, ms = 2300) {
+  return new Promise(res => {
+    const p0 = camera.position.clone(), t0 = controls.target.clone(), p1 = new V3(...to.pos), t1 = new V3(...to.target);
+    const mid = p0.clone().lerp(p1, .5); mid.y = Math.max(p0.y, p1.y) + p0.distanceTo(p1) * .12;
+    flight = { p0, t0, p1, t1, mid, f0: camera.fov, f1: to.fov, t: performance.now(), ms: reduce ? 0 : ms, res };
+    controls.enabled = false; hideTip();
+  });
+}
+const bez = (a, m, b, e, out) => out.set(0, 0, 0).addScaledVector(a, (1 - e) ** 2).addScaledVector(m, 2 * (1 - e) * e).addScaledVector(b, e * e);
+const tgt = new V3();
+function stepFlight(now) {
+  const f = flight, k = f.ms ? Math.min(1, (now - f.t) / f.ms) : 1, e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2;
+  bez(f.p0, f.mid, f.p1, e, camera.position); tgt.lerpVectors(f.t0, f.t1, e); camera.lookAt(tgt);
+  camera.fov = f.f0 + (f.f1 - f.f0) * e; camera.updateProjectionMatrix();
+  if (k >= 1) { controls.target.copy(f.t1); flight = null; f.res(); }
+}
+function setControls(mode) {
+  const c = controls; c.enabled = true; c.enableZoom = true; c.rotateSpeed = .6; c.minPolarAngle = 0;
+  if (mode === 'overview') { c.minDistance = 70; c.maxDistance = 700; c.maxPolarAngle = 1.35; }
+  else if (mode === 'block') { c.minDistance = 8; c.maxDistance = 180; c.maxPolarAngle = 1.5; }
+  else { // look around from the seat: orbit a point just ahead of the eye
+    const dir = controls.target.clone().sub(camera.position).normalize();
+    c.target.copy(camera.position).addScaledVector(dir, .6); c.minDistance = c.maxDistance = .6; c.enableZoom = false;
+    c.rotateSpeed = -.35; c.minPolarAngle = .5; c.maxPolarAngle = 2.1;
+  }
+  c.update();
+}
+
+/* ---------- UI ---------- */
+const tip = $('#tip'), hint = $('#hint');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function showTip(html, x, y) {
+  tip.innerHTML = html; tip.style.opacity = 1;
+  const r = tip.getBoundingClientRect(); let l = x + 16, t = y + 16;
+  if (l + r.width > innerWidth - 8) l = x - r.width - 16; if (t + r.height > innerHeight - 8) t = y - r.height - 16;
+  tip.style.transform = `translate(${Math.max(8, l)}px,${Math.max(8, t)}px)`;
+}
+function hideTip() { tip.style.opacity = 0; }
+const touch = matchMedia('(hover: none)').matches;
+const standName = b => `${b.stand} stand · ${TIER[b.tier]}`;
+const gate = b => b.stand[0] + (1 + (b.id % 4));
+let token = 0;
+function crumbs() {
+  const c = [{ l: 'Stadium', f: () => goOverview() }];
+  if (st.block >= 0 && st.mode !== 'vip') { const b = blocks[st.block]; c.push({ l: `${b.stand} stand` , f: () => goBlock(b.i) }, { l: `Block ${b.id}`, f: () => goBlock(b.i) }); }
+  if (st.mode === 'seat') c.push({ l: `Row ${S.row[st.seat]}, seat ${S.num[st.seat]}`, f: () => {} });
+  if (st.mode === 'vip') c.push({ l: 'VIP', f: () => {} }, { l: `Skybox ${suites[st.suite].id}`, f: () => {} });
+  const nav = $('#crumbs'); nav.innerHTML = c.map((x, i) => (i ? '<span aria-hidden="true">›</span>' : '') + `<button data-i="${i}">${esc(x.l)}</button>`).join('');
+  nav.querySelectorAll('button').forEach(btn => btn.onclick = () => { stopTour(); c[+btn.dataset.i].f(); });
+  $('#back').hidden = st.mode === 'overview';
+  hint.textContent = { overview: touch ? 'Tap a block to fly in and see its seats' : 'Hover a block to see its price, click to fly in', block: 'Pick a seat. Grey ones are sold', seat: 'Drag to look around from your seat', vip: 'Drag to look around the box' }[st.mode];
+}
+function setHover(b, s, k) {
+  if (b === hov.block && s === hov.seat && k === hov.suite) return;
+  const ob = hov.block, os = hov.seat, ok = hov.suite;
+  hov.block = b; hov.seat = s; hov.suite = k;
+  if (ob !== b) { paint(ob); paint(b); }
+  if (os !== s) { if (os >= 0) paint(S.blk[os]); if (s >= 0) paint(S.blk[s]); }
+  if (ok !== k) { if (ok >= 0) paneMat(ok); if (k >= 0) paneMat(k); }
+  renderer.domElement.style.cursor = (b >= 0 && blocks[b].free) || s >= 0 || (k >= 0 && !suites[k].sold) ? 'pointer' : 'default';
+}
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function hitAt(x, y) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObjects(pickMeshes, false)[0]; if (!h) return {};
+  if (h.object.userData.s !== undefined) return { suite: h.object.userData.s };
+  const b = h.object.userData.b;
+  if (st.mode === 'block' && b === st.block) {
+    let best = -1, bd = 1.6; const { s, e } = blocks[b];
+    for (let i = s; i < e; i++) { if (S.sold[i]) continue; const d = Math.hypot(S.x[i] - h.point.x, S.y[i] + .3 - h.point.y, S.z[i] - h.point.z); if (d < bd) { bd = d; best = i; } }
+    return { block: b, seat: best };
+  }
+  return { block: b };
+}
+function hover(x, y) {
+  if (flight || (st.mode !== 'overview' && st.mode !== 'block')) return setHover(-1, -1, -1), hideTip();
+  const h = hitAt(x, y);
+  if (h.suite !== undefined) {
+    const s = suites[h.suite]; setHover(-1, -1, h.suite);
+    return showTip(`<p>VIP · Level 2 · ${esc(s.stand)}</p><strong>Skybox ${s.id}</strong>` + (s.sold ? '<b class="x">Sold out</b>' : `8 seats · <span>${fmt(s.price)} AED</span>`), x, y);
+  }
+  if (h.block === undefined) return setHover(-1, -1, -1), hideTip();
+  const b = blocks[h.block];
+  if (h.seat !== undefined) {
+    setHover(-1, h.seat, -1);
+    if (h.seat < 0) return showTip(`<p>Block ${b.id}</p><strong>Sold</strong><b class="x">Pick a red or blue seat</b>`, x, y);
+    return showTip(`<p>Block ${b.id} · ${esc(b.stand)} stand</p><strong>Row ${S.row[h.seat]} · Seat ${S.num[h.seat]}</strong><span>${fmt(b.price)} AED</span>`, x, y);
+  }
+  setHover(h.block, -1, -1);
+  showTip(`<p>${esc(standName(b))}</p><strong>Block ${b.id}</strong>` + (b.free ? `<span>${fmt(b.price)} AED</span> · ${fmt(b.free)} of ${fmt(b.seats)} free` : '<b class="x">Sold out</b>'), x, y);
+}
+function pick(x, y) {
+  if (flight) return; stopTour();
+  const h = hitAt(x, y);
+  if (h.suite !== undefined) { if (!suites[h.suite].sold) goSuite(h.suite, -1); return; }
+  if (h.seat >= 0) return goSeat(h.seat);
+  if (h.block !== undefined && h.block !== st.block && blocks[h.block].free) goBlock(h.block);
+}
+
+/* ---------- navigation ---------- */
+function leave() {
+  $('#ticket').hidden = true; document.body.classList.remove('tix');
+  const ob = st.block, os = st.suite; setHover(-1, -1, -1);
+  st.seat = -1; st.suite = -1; suite.visible = false; suiteLight.intensity = 0;
+  if (os >= 0) paneMat(os); return ob;
+}
+async function goOverview(ms) {
+  const my = ++token, ob = leave(); st.mode = 'overview'; st.block = -1; paint(ob); crumbs();
+  await fly(cams.overview(), ms); if (my === token) setControls('overview');
+}
+async function goBlock(bi) {
+  const my = ++token, ob = leave(); st.mode = 'block'; st.block = bi; paint(ob); paint(bi); crumbs();
+  await fly(cams.block(blocks[bi])); if (my === token) setControls('block');
+}
+async function goSeat(i) {
+  const my = ++token, ob = leave(); st.mode = 'seat'; st.block = S.blk[i]; st.seat = i; st.fromSeat = i; paint(ob); paint(st.block); crumbs();
+  await fly(cams.seat(i), 2600); if (my !== token) return;
+  setControls('seat'); showTicket();
+}
+async function goSuite(k, from) {
+  const my = ++token, ob = leave(); st.mode = 'vip'; st.suite = k; st.fromSeat = from; st.block = -1; paint(ob); paneMat(k); crumbs();
+  const s = suites[k]; furnish(s.w - .2); suite.position.copy(s.c); suite.rotation.y = Math.atan2(s.n[0], s.n[1]);
+  suite.visible = true; suiteLight.intensity = 1.2;
+  await fly(cams.suite(s), 2600); if (my !== token) return;
+  setControls('vip'); showTicket();
+}
+function back() {
+  stopTour();
+  if (st.mode === 'seat') goBlock(st.block);
+  else if (st.mode === 'vip' && st.fromSeat >= 0) goSeat(st.fromSeat);
+  else if (st.mode !== 'overview') goOverview();
+}
+function snapshot() { hideTip(); renderer.render(scene, camera); return renderer.domElement.toDataURL('image/jpeg', .82); }
+function showTicket() {
+  const vip = st.mode === 'vip', set = (id, v) => $(id).textContent = v;
+  $('#tkImg').src = snapshot(); $('#tkHeld').hidden = true; $('#tkKeep').hidden = false;
+  if (vip) {
+    const s = suites[st.suite], near = st.fromSeat >= 0;
+    set('#tkTag', 'Your view from the box'); set('#tkStand', `VIP · Level 2 · ${s.stand} stand`); set('#tkTitle', `Skybox ${s.id}`);
+    set('#tkL1', 'Seats'); set('#tkV1', '8'); set('#tkL2', 'Entry'); set('#tkV2', 'VIP'); set('#tkL3', 'Gate'); set('#tkV3', s.stand[0] + 'V');
+    set('#tkUp', near ? 'Back to my seat' : 'Choose a seat in the stands'); set('#tkKeep', 'Keep the box'); set('#tkPrice', fmt(s.price));
+  } else {
+    const i = st.seat, b = blocks[S.blk[i]];
+    set('#tkTag', 'Your view'); set('#tkStand', standName(b)); set('#tkTitle', `Block ${b.id}`);
+    set('#tkL1', 'Row'); set('#tkV1', S.row[i]); set('#tkL2', 'Seat'); set('#tkV2', S.num[i]); set('#tkL3', 'Gate'); set('#tkV3', gate(b));
+    set('#tkUp', `Upgrade +${fmt(nearSuite(b).price - b.price)} AED · VIP box`); set('#tkKeep', 'Keep my seat'); set('#tkPrice', fmt(b.price));
+  }
+  $('#ticket').hidden = false; document.body.classList.add('tix');
+}
+function nearSuite(b) {
+  let best = null, bd = 1e9;
+  const same = suites.some(s => !s.sold && s.stand === b.stand);
+  for (const s of suites) { if (s.sold || (same && s.stand !== b.stand)) continue; const d = Math.hypot(s.c.x - b.c.x, s.c.z - b.c.z); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+$('#tkUp').onclick = () => {
+  stopTour();
+  if (st.mode === 'seat') goSuite(nearSuite(blocks[st.block]).i, st.seat);
+  else if (st.fromSeat >= 0) goSeat(st.fromSeat); else goOverview();
+};
+$('#tkKeep').onclick = () => { $('#tkHeld').hidden = false; $('#tkKeep').hidden = true; };
+$('#tkClose').onclick = () => { $('#ticket').hidden = true; document.body.classList.remove('tix'); };
+$('#back').onclick = back;
+addEventListener('keydown', e => { if (e.key === 'Escape') back(); });
+$('#showSold').onchange = e => { showSold = e.target.checked; paintAll(); };
+
+/* stands list: fly to the block with the most free seats */
+{ const rows = [];
+  for (const sn of STANDS) for (let t = 0; t < 3; t++) {
+    const bs = blocks.filter(b => b.stand === sn && b.tier === t); if (!bs.length) continue;
+    const free = bs.reduce((a, b) => a + b.free, 0), best = bs.reduce((a, b) => b.free > a.free ? b : a);
+    rows.push({ sn, t, free, from: Math.min(...bs.map(b => b.price)), best: best.i });
+  }
+  let html = '', last = '';
+  for (const r of rows) {
+    if (r.sn !== last) { html += `<h3>${r.sn} stand${r.sn === 'North' || r.sn === 'South' ? ' · long side' : ' · behind the goal'}</h3>`; last = r.sn; }
+    html += `<button class="row${r.free ? '' : ' out'}" data-b="${r.best}"><b>${TIER[r.t]}</b><em>${r.free ? 'from ' + fmt(r.from) : 'Sold out'}</em><small>${fmt(r.free)} seats free</small></button>`;
+  }
+  const vipFree = suites.filter(s => !s.sold).length;
+  html += `<h3>Hospitality</h3><button class="row" data-s="1"><b>VIP skyboxes</b><em>from ${fmt(Math.min(...suites.map(s => s.price)))}</em><small>${vipFree} of ${NS} boxes free · 8 seats each</small></button>`;
+  $('#list').innerHTML = html;
+  $('#list').onclick = e => { const btn = e.target.closest('button'); if (!btn) return; stopTour();
+    if (btn.dataset.s) goSuite(suites.find(s => !s.sold && s.id === 18)?.i ?? suites.find(s => !s.sold).i, -1); else goBlock(+btn.dataset.b); };
+  $('#count').textContent = `${fmt(N)} seats in ${blocks.length} blocks and ${NS} skyboxes, every one drawn in code. Sample prices and availability; no booking is made.`;
+  if (innerWidth < 700) $('#stands').open = false;
+}
+
+/* pointer: hover on mouse, tap or click to pick */
+let down = null;
+const cv = renderer.domElement;
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !e.buttons) hover(e.clientX, e.clientY); });
+cv.addEventListener('pointerleave', () => { setHover(-1, -1, -1); hideTip(); });
+cv.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; if (tourOn) stopTour(); });
+cv.addEventListener('pointerup', e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 6) pick(e.clientX, e.clientY); down = null; });
+
+/* the auto tour: sky → stadium → long stand → block 232 → row 10, seat 8 → VIP */
+let tourOn = false;
+const wait = ms => new Promise(r => setTimeout(r, reduce ? 0 : ms));
+function stopTour() { tourOn = false; $('#tour').textContent = 'Play the tour'; }
+$('#tour').onclick = async () => {
+  if (tourOn) return stopTour();
+  tourOn = true; $('#tour').textContent = 'Stop the tour';
+  const step = async f => { if (!tourOn) throw 0; await f(); if (!tourOn) throw 0; };
+  try {
+    const b = blocks.find(x => x.id === 232) || blocks[0];
+    let seat = -1; for (let i = b.s; i < b.e; i++) if (!S.sold[i] && S.row[i] === 10 && (seat < 0 || Math.abs(S.num[i] - 8) < Math.abs(S.num[seat] - 8))) seat = i;
+    if (seat < 0) seat = Array.from({ length: b.e - b.s }, (_, j) => b.s + j).find(i => !S.sold[i]);
+    await step(async () => { leave(); st.mode = 'overview'; st.block = -1; crumbs(); await fly(cams.sky(), 0); });
+    await step(() => goOverview(3600));
+    await step(() => wait(500));
+    await step(async () => { ++token; await fly(cams.longStand(), 2600); });
+    await step(() => wait(400));
+    await step(() => goBlock(b.i));
+    await step(() => wait(700));
+    await step(() => { setHover(-1, seat, -1); return wait(900); });
+    await step(() => goSeat(seat));
+    await step(() => wait(2600));
+    await step(() => goSuite(nearSuite(b).i, seat));
+  } catch (e) { if (e !== 0) throw e; }
+  stopTour();
+};
+
+/* ---------- size, loop, start ---------- */
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage); resize();
+(function loop(now) { requestAnimationFrame(loop); if (flight) stepFlight(now || performance.now()); else controls.update(); renderer.render(scene, camera); })();
+const ov = cams.overview(), sky = cams.sky();
+camera.position.set(...(reduce ? ov.pos : sky.pos)); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0);
+crumbs();
+requestAnimationFrame(() => { $('#load').classList.add('done'); goOverview(4200); });
+window.__arena = { blocks, suites, S, st, camera, goBlock, goSeat, goSuite, goOverview };
+}
+</script>
+</body>
+</html>

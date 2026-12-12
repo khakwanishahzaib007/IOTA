@@ -113,3 +113,12 @@ Never ask the image or video model to paint the highlight. Keep photos and clips
 - [ ] Lighthouse: LCP under 2.5 s with the poster, videos lazy-loaded after first paint
 - [ ] Keyboard: zones focusable, Enter picks, Esc goes back; reduced-motion skips the flights
 - [ ] Prices and sold state come from data (JSON or API), not baked into images
+
+## Working example
+
+`example/index.html` is a complete, single-file seat picker built this way (three.js 0.147 UMD
+from a CDN, no build step): 37k instanced seats in 96 blocks, 24 skyboxes, hover prices,
+sold seats in grey, fly-down camera, a ticket with a live render of the view from the seat,
+a VIP upgrade into a furnished box, an auto tour, and phone layout. It is the 3D-only version
+(steps 1 and 5). Swap the live renders for AI photos and clips (steps 2–4) when the client
+wants photoreal output. Start from it rather than from scratch.
